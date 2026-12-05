@@ -1,0 +1,88 @@
+WRITING-POSTS.md
+  s_381e3e4ffbd792::t_9f96f9ce8600aa 293-298
+.gitignore
+  s_381e3e4ffbd792::t_22b12df2f3ef9f 25-29
+src/components/Lightbox.astro
+  s_f1d9f117649e84::t_91af31c7f4c4ef 129-137
+  s_f1d9f117649e84::t_5e0a45d5c487c6 1-128,138-239
+src/pages/gallery.astro
+  s_f1d9f117649e84::t_185bbd17ae312b 706
+  s_f1d9f117649e84::t_05c7f5eb540731 292,294-301,305-315
+  s_f1d9f117649e84::t_75a1815c644098 259
+  s_f1d9f117649e84::t_61cc7860382e70 5
+src/components/blog/NoteItem.astro
+  s_f1d9f117649e84::t_389ea471715810 53
+  s_f1d9f117649e84::t_69defaef2307ae 174-190
+  s_f1d9f117649e84::t_84e84b29b97ddc 15-21,24,36-38,42
+  s_f1d9f117649e84::t_f9c1c576d541ac 104-106
+src/components/Header.astro
+  s_f1d9f117649e84::t_62435fa5b5ad2e 139-144,148-166
+  s_f1d9f117649e84::t_aefc124e32933b 200-206,209-221
+  s_f1d9f117649e84::t_6af6370ae94e2a 47-52
+  s_f1d9f117649e84::t_5adefc6f1cc5bf 173-175
+  s_f1d9f117649e84::t_7334347bd404ad 167
+src/pages/index.astro
+  s_f1d9f117649e84::t_113babebae8d44 345-356,362
+  s_f1d9f117649e84::t_e296d58a135adf 746-749
+  s_f1d9f117649e84::t_08ca72840b38b7 756
+  s_f1d9f117649e84::t_578cadb4c7c07f 365-389
+  s_f1d9f117649e84::t_64051cd9fc8160 330,546,553,814,818
+  s_f1d9f117649e84::t_1899c6baa07e2b 139-156
+  s_f1d9f117649e84::t_ccd700a033e99a 674-682,684-685,687,690-703
+  s_f1d9f117649e84::t_542a3e7b89cbf6 162-176
+  s_f1d9f117649e84::t_cffb6d4845f784 416
+  s_f1d9f117649e84::t_361a9d1f8bcad0 873-882
+  s_f1d9f117649e84::t_3302cd97e38971 219,226
+  s_f1d9f117649e84::t_2d74f319e7ac20 407-408
+  s_f1d9f117649e84::t_793ad42b832b53 322-323
+  s_f1d9f117649e84::t_0d88b375e90d55 402-406
+  s_f1d9f117649e84::t_de4237330ebe74 101-110,114-117,121
+  s_f1d9f117649e84::t_fe1fccad90b2e4 708-716
+  s_f1d9f117649e84::t_0304c1e4d641e9 220-223
+  s_f1d9f117649e84::t_307edb561f3098 228,289-291
+  s_f1d9f117649e84::t_f2196c5e45b12f 770-775
+  s_f1d9f117649e84::t_13cf4171c553e2 929-932,935-938
+  s_f1d9f117649e84::t_196bbfd1a49d40 390-394
+  s_f1d9f117649e84::t_5a686b2ad3b7a9 426-427,464-472,485,493,499,781-782,792,797,802
+  s_f1d9f117649e84::t_a871bdf3446bdc 75-89
+  s_f1d9f117649e84::t_343a21303f42bb 589-592,594,598-600,603-610
+  s_f1d9f117649e84::t_ef15590776cc97 409-415,417-419
+  s_f1d9f117649e84::t_9d3e1b0cffc402 830-831,834-836
+  s_f1d9f117649e84::t_cb10fea14b6fd6 401
+  s_f1d9f117649e84::t_530e4996ce01e1 259-261
+  s_f1d9f117649e84::t_06426c043091d4 111-113
+  s_f1d9f117649e84::t_2b475a9c7afa75 118-120
+  s_f1d9f117649e84::t_de2f1c118ede97 933-934
+  s_381e3e4ffbd792::t_0c8fe3c8a22635 2-15,22,25,28-31,35-46,51,53,56,59,61,64,67,96-98,125-128,131-135,181-183,192-194,198,202,207-211,240-245,248-249,274-286,303-304,307-317,360,760,901,912,915-921,923
+README.md
+  s_381e3e4ffbd792::t_2b548bc33396f3 58
+src/components/blog/NotesPanel.astro
+  s_f1d9f117649e84::t_9389a7aee0cdbc 38
+  s_f1d9f117649e84::t_397f86994fe131 22-23,27
+src/components/Footer.astro
+  s_f1d9f117649e84::t_7b4ce0802725ab 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7d996bf0a1c0b0aa3cae76989f67b999ba1bf550",
+  "prompts": {},
+  "sessions": {
+    "s_381e3e4ffbd792": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9226e186-66b2-4a73-88d6-4de0e735cd20",
+        "model": "claude-opus-5"
+      },
+      "human_author": "Tathagata Dey <tathagata2403@gmail.com>"
+    },
+    "s_f1d9f117649e84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a53ac545-00a7-4a3c-81fc-0997168eb136",
+        "model": "claude-opus-5"
+      },
+      "human_author": "Tathagata Dey <tathagata2403@gmail.com>"
+    }
+  }
+}
