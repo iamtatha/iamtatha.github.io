@@ -19,10 +19,12 @@ interface Props {
   notes: Array<{ note: CollectionEntry<'notes'>; Content: any }>;
   /** Shows the "N notes" bar above the list. */
   showCount?: boolean;
+  /** Renders each note as a short announcement — see NoteItem's own prop. */
+  announcement?: boolean;
   class?: string;
 }
 
-const { notes, showCount = false, class: className } = Astro.props;
+const { notes, showCount = false, announcement = false, class: className } = Astro.props;
 ---
 <div class:list={['notes-panel', className]}>
   {showCount && (
@@ -33,7 +35,7 @@ const { notes, showCount = false, class: className } = Astro.props;
 
   <div class="notes-items">
     {notes.map(({ note, Content }) => (
-      <NoteItem note={note}>
+      <NoteItem note={note} announcement={announcement}>
         <Content components={blogComponents} />
       </NoteItem>
     ))}

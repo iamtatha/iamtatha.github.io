@@ -55,8 +55,7 @@ Content lives in `src/content/`, validated by schemas in
 - **Blog post** (`src/content/blog/*.mdx`): copy `_template.mdx` and write.
   Markdown, LaTeX, callout boxes, captioned figures, text-beside-image rows, and
   video embeds are all available with no imports. **See
-  [WRITING-POSTS.md](WRITING-POSTS.md)** for the full reference, or run the dev
-  server and open `/blog/formatting-cheatsheet/` to see every feature rendered.
+  [WRITING-POSTS.md](WRITING-POSTS.md)** for the full reference.
 - **Note** (`src/content/notes/*.mdx`): a short statement — announcement,
   passing thought, link. No title or description needed, just `date:` and the
   text. Notes get their own **Notes** feed panel in the left column of the blog

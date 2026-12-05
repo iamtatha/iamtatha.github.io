@@ -1,0 +1,239 @@
+---
+/**
+ * The full-screen photo viewer, shared by /gallery/ and the home page hero.
+ *
+ * Drop `<Lightbox />` once per page, then open it from that page's own script:
+ *
+ *   window.openLightbox(items, startIndex)
+ *
+ * where each item is `{ src, title, note, kind, clip }` and `kind` is
+ * `'image' | 'file' | 'embed'` — `file` plays `clip` as a local video with
+ * `src` as its poster, `embed` loads `clip` in an iframe.
+ *
+ * The caller passes the list it wants the arrow keys to walk, in the order it
+ * wants them walked. That is deliberate: the gallery hands over only the tiles
+ * its filter is currently showing, so stepping never lands on a hidden photo,
+ * and the component needs to know nothing about filters to make that work.
+ */
+---
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+  <button class="lightbox-close" type="button" aria-label="Close">&times;</button>
+  <button class="lightbox-prev" type="button" aria-label="Previous">&#8249;</button>
+  <button class="lightbox-next" type="button" aria-label="Next">&#8250;</button>
+
+  <figure class="lightbox-figure">
+    <img id="lightbox-img" src="" alt="" />
+    <video id="lightbox-video" controls playsinline hidden></video>
+    <iframe
+      id="lightbox-embed"
+      title="Video clip"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+      hidden></iframe>
+    <figcaption>
+      <strong id="lightbox-title"></strong>
+      <span id="lightbox-note"></span>
+    </figcaption>
+  </figure>
+</div>
+
+<style>
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .lightbox-figure {
+    margin: 0;
+    max-width: min(92vw, 1000px);
+    width: 100%;
+  }
+
+  .lightbox-figure img,
+  .lightbox-figure video {
+    max-width: 100%;
+    max-height: 78vh;
+    margin: 0 auto;
+    display: block;
+    border-radius: var(--radius);
+  }
+
+  .lightbox-figure iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 78vh;
+    display: block;
+    border: 0;
+    border-radius: var(--radius);
+  }
+
+  .lightbox-figure figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-top: 0.85rem;
+    text-align: center;
+    color: #ece7dd;
+    font-size: 0.88rem;
+  }
+
+  #lightbox-title {
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1rem;
+  }
+
+  #lightbox-note {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.82rem;
+  }
+
+  .lightbox-close,
+  .lightbox-prev,
+  .lightbox-next {
+    position: absolute;
+    border: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    cursor: pointer;
+    border-radius: 999px;
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.5rem;
+    line-height: 1;
+    transition: background var(--transition-fast);
+  }
+
+  .lightbox-close:hover,
+  .lightbox-prev:hover,
+  .lightbox-next:hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
+
+  .lightbox-close { top: 1.5rem; right: 1.5rem; }
+  .lightbox-prev { left: 1.5rem; top: 50%; transform: translateY(-50%); }
+  .lightbox-next { right: 1.5rem; top: 50%; transform: translateY(-50%); }
+
+  /* With a single photo there is nowhere to step to, so the arrows are hidden
+     rather than left in place doing nothing. Set from the script below. */
+  .lightbox[data-single] .lightbox-prev,
+  .lightbox[data-single] .lightbox-next {
+    display: none;
+  }
+
+  /* Phones: the controls pull in towards the edges, so they stop eating into
+     the photo on a narrow screen. */
+  @media (max-width: 640px) {
+    .lightbox { padding: 1rem; }
+    .lightbox-close { top: 0.75rem; right: 0.75rem; }
+    .lightbox-prev { left: 0.5rem; }
+    .lightbox-next { right: 0.5rem; }
+  }
+</style>
+
+<script>
+  const lightbox = document.getElementById('lightbox');
+  const img = document.getElementById('lightbox-img') as HTMLImageElement;
+  const video = document.getElementById('lightbox-video') as HTMLVideoElement;
+  const embed = document.getElementById('lightbox-embed') as HTMLIFrameElement;
+  const titleEl = document.getElementById('lightbox-title');
+  const noteEl = document.getElementById('lightbox-note');
+
+  interface Item {
+    src: string;
+    title: string;
+    note: string;
+    kind: 'image' | 'file' | 'embed';
+    clip: string;
+  }
+
+  let items: Item[] = [];
+  let cursor = 0;
+  let lastFocused: HTMLElement | null = null;
+
+  function render() {
+    const item = items[cursor];
+    if (!item || !lightbox) return;
+
+    // Reset all three players first; only one is ever shown, and a video left
+    // playing behind a hidden element would keep its audio going.
+    video.pause();
+    video.removeAttribute('src');
+    embed.removeAttribute('src');
+    img.hidden = true;
+    video.hidden = true;
+    embed.hidden = true;
+
+    if (item.kind === 'file') {
+      video.src = item.clip;
+      video.poster = item.src;
+      video.hidden = false;
+    } else if (item.kind === 'embed') {
+      embed.src = item.clip;
+      embed.hidden = false;
+    } else {
+      img.src = item.src;
+      img.alt = item.title;
+      img.hidden = false;
+    }
+
+    if (titleEl) titleEl.textContent = item.title;
+    if (noteEl) noteEl.textContent = item.note;
+  }
+
+  function step(delta: number) {
+    if (items.length < 2) return;
+    cursor = (cursor + delta + items.length) % items.length;
+    render();
+  }
+
+  function close() {
+    if (!lightbox) return;
+    video.pause();
+    video.removeAttribute('src');
+    embed.removeAttribute('src');
+    lightbox.hidden = true;
+    document.body.style.overflow = '';
+    lastFocused?.focus();
+  }
+
+  function open(list: Item[], startIndex = 0) {
+    if (!lightbox || !list?.length) return;
+
+    items = list;
+    cursor = Math.min(Math.max(startIndex, 0), list.length - 1);
+    lastFocused = document.activeElement as HTMLElement | null;
+    lightbox.toggleAttribute('data-single', list.length < 2);
+    render();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    (lightbox.querySelector('.lightbox-close') as HTMLElement | null)?.focus();
+  }
+
+  // The one hook pages open the viewer through. A global rather than a module
+  // export because the callers are per-page inline scripts (they carry their
+  // image data in via `define:vars`, which forces them inline).
+  (window as unknown as { openLightbox: typeof open }).openLightbox = open;
+
+  lightbox?.querySelector('.lightbox-close')?.addEventListener('click', close);
+  lightbox?.querySelector('.lightbox-prev')?.addEventListener('click', () => step(-1));
+  lightbox?.querySelector('.lightbox-next')?.addEventListener('click', () => step(1));
+
+  lightbox?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    if (target === lightbox || target.classList.contains('lightbox-figure')) close();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!lightbox || lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === 'ArrowLeft') step(-1);
+    if (event.key === 'ArrowRight') step(1);
+  });
+</script>

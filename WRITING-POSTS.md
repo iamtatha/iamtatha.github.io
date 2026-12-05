@@ -290,11 +290,12 @@ The two posts carried over from the old site show the components in anger:
 
 ## A live reference
 
-[`src/content/blog/formatting-cheatsheet.mdx`](src/content/blog/formatting-cheatsheet.mdx)
-uses every feature above and is marked `draft: true`, so it never publishes but
-stays visible locally. Run `npm run dev` and open
-<http://localhost:4321/blog/formatting-cheatsheet/> to see each one rendered
-next to the markup that made it.
+`src/content/blog/formatting-cheatsheet.mdx` uses every feature above. It is
+marked `draft: true`, so it never publishes, and it is **gitignored**, so it is
+local to whichever machine it was written on — a fresh clone will not have it.
+Where it does exist, run `npm run dev` and open
+<http://localhost:4321/blog/formatting-cheatsheet/> to see each feature
+rendered next to the markup that made it.
 
 ## Where things live
 

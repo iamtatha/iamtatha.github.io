@@ -22,3 +22,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Local-only reference post. It is `draft: true`, so it never publishes — it
+# exists to be read at /blog/formatting-cheatsheet/ while `npm run dev` is
+# running. Kept out of the repo so it is not mistaken for real content.
+src/content/blog/formatting-cheatsheet.mdx

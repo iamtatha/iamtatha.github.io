@@ -1,64 +1,70 @@
 ---
-import { getCollection, render } from 'astro:content';
-import { Image } from 'astro:assets';
-import BaseLayout from '../layouts/BaseLayout.astro';
-import NotesPanel from '../components/blog/NotesPanel.astro';
-import profilePhoto from '../assets/profile.png';
-import bannerImage from '../assets/banner.png';
-import { SITE_NAME, SOCIAL_LINKS } from '../data/site';
-import { pinnedNotes } from '../lib/blog';
-import '../styles/prose.css';
-import 'katex/dist/katex.min.css';
+import { getCollection, render } from "astro:content";
+import { Image } from "astro:assets";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import NotesPanel from "../components/blog/NotesPanel.astro";
+import Lightbox from "../components/Lightbox.astro";
+import profilePhoto from "../assets/profile.png";
+import bannerImage from "../assets/banner.png";
+import { SITE_NAME, SOCIAL_LINKS } from "../data/site";
+import { pinnedNotes } from "../lib/blog";
+import "../styles/prose.css";
+import "katex/dist/katex.min.css";
 
-const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
 );
 const latestPost = posts[0];
 
 // Pinned notes are surfaced here too — a pin is meant to be the thing a
 // visitor cannot miss, and the home page is where most of them land.
 const pinned = await Promise.all(
-  pinnedNotes(await getCollection('notes')).map(async (note) => ({
+  pinnedNotes(await getCollection("notes")).map(async (note) => ({
     note,
     Content: (await render(note)).Content,
-  }))
+  })),
 );
 
-const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
-const featuredProject = projects.find((p) => p.data.featured) ?? projects[0];
+const projects = (await getCollection("projects")).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const featuredProject = projects.find((p) => p.data.featured) ?? projects[2];
 
 // Ordered by hand in frontmatter, newest first. Talks and posters share years
 // with papers, so pick the newest paper explicitly rather than relying on year.
-const research = (await getCollection('research')).sort((a, b) => a.data.order - b.data.order);
-const PAPER_KINDS = ['journal', 'conference', 'chapter', 'preprint'];
-const latestResearch = research.find((e) => PAPER_KINDS.includes(e.data.kind)) ?? research[0];
+const research = (await getCollection("research")).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const PAPER_KINDS = ["journal", "conference", "chapter", "preprint"];
+const latestResearch =
+  research.find((e) => PAPER_KINDS.includes(e.data.kind)) ?? research[0];
 
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
 });
 
 const featured = [
   featuredProject && {
-    label: 'Project',
+    label: "Project",
     // Projects have no detail pages — the list carries their action links.
-    href: '/projects/',
+    href: "/projects/",
     title: featuredProject.data.title,
     description: featuredProject.data.description,
-    meta: featuredProject.data.tags.slice(0, 2).join(' · '),
+    meta: featuredProject.data.tags.slice(0, 2).join(" · "),
   },
   latestResearch && {
-    label: 'Research',
+    label: "Research",
     // Research entries have no detail pages either — see the list.
-    href: '/research/',
+    href: "/research/",
     title: latestResearch.data.title,
     description: `${latestResearch.data.venue}, ${latestResearch.data.year}`,
-    meta: latestResearch.data.authors.slice(0, 2).join(', '),
+    meta: latestResearch.data.authors.slice(0, 2).join(", "),
   },
   latestPost && {
-    label: 'Writing',
+    label: "Writing",
     href: `/blog/${latestPost.id}/`,
     title: latestPost.data.title,
     description: latestPost.data.description,
@@ -66,79 +72,115 @@ const featured = [
   },
 ].filter(Boolean);
 
-const focusAreas = [
-  {
-    title: 'Applied machine learning',
-    body: 'Taking models from notebook to production — training, evaluation, and the engineering that keeps them reliable inside enterprise software.',
-  },
-  {
-    title: 'Generative AI',
-    body: 'Building with large language models: retrieval, structured outputs, and measuring whether a system actually works before it ships.',
-  },
-  {
-    title: 'Research',
-    body: 'Published work in machine learning and AI, carried forward from my M.Tech research at IIT Bombay.',
-  },
+/**
+ * The Focus section, in full — every keyword lives here now. The three focus
+ * areas that used to carry a paragraph each and the separate interests line
+ * under About were merged into this one list, so there is a single place to
+ * edit and nothing is said twice.
+ */
+const keywords = [
+  "Machine Learning",
+  "Applied Machine Learning",
+  "Artificial Intelligence",
+  "Generative AI",
+  "Research",
+  "Problem Solving",
+  "Leadership",
+  "Entrepreneurship",
 ];
 
 // The startup is stated as a second identity in the hero eyebrow rather than
 // given a block of its own: it's part of who he is, not an advertisement.
 // Everything about the company itself lives on brutequantlabs.in.
 const venture = {
-  name: 'BruteQuantLabs',
-  href: 'https://brutequantlabs.in/',
-  role: 'Founder',
+  name: "BruteQuantLabs",
+  href: "https://brutequantlabs.in/",
+  role: "Founder",
 };
 
-const interests = [
-  'Machine Learning',
-  'Artificial Intelligence',
-  'Generative AI',
-  'Research',
-  'Problem Solving',
-  'Leadership',
-  'Entrepreneurship',
+/**
+ * The two hero photographs, in the order the viewer's arrows walk them. Shape
+ * matches what `window.openLightbox` expects — see src/components/Lightbox.astro.
+ * `.src` is the unoptimised original, so the viewer shows the full-size file
+ * rather than the resized one the page renders.
+ */
+const heroPhotos = [
+  {
+    src: bannerImage.src,
+    title: SITE_NAME,
+    note: "Senior AI Engineer · Building reliable, impactful AI systems",
+    kind: "image" as const,
+    clip: "",
+  },
+  {
+    src: profilePhoto.src,
+    title: SITE_NAME,
+    note: "Portrait",
+    kind: "image" as const,
+    clip: "",
+  },
 ];
 
 const profileLinks = [
-  { label: 'GitHub', href: SOCIAL_LINKS.github, external: true },
-  { label: 'LinkedIn', href: SOCIAL_LINKS.linkedin, external: true },
-  { label: 'X', href: SOCIAL_LINKS.twitter, external: true },
-  { label: 'Instagram', href: SOCIAL_LINKS.instagram, external: true },
+  { label: "GitHub", href: SOCIAL_LINKS.github, external: true },
+  { label: "LinkedIn", href: SOCIAL_LINKS.linkedin, external: true },
+  { label: "X", href: SOCIAL_LINKS.twitter, external: true },
+  { label: "Instagram", href: SOCIAL_LINKS.instagram, external: true },
 ];
 ---
-<BaseLayout title={SITE_NAME} description="AI Engineer at Coupa Software, IIT Bombay alumnus — projects, research, and writing on applied machine learning.">
+
+<BaseLayout
+  title={SITE_NAME}
+  description="AI Engineer at Coupa Software, IIT Bombay alumnus — projects, research, and writing on applied machine learning."
+>
   <section class="hero">
     <div class="container">
       <div id="hero-cover" class="hero-cover">
-        <Image
-          src={bannerImage}
-          alt="Tathagata Dey — Senior AI Engineer. Building reliable, impactful AI systems. Focus areas: AI and agents, LLMs in production, evaluation and observability, applied research."
-          width={1740}
-          height={580}
-          densities={[1, 2]}
-          loading="eager"
-          class="cover-image"
-        />
+        {/* Buttons, not plain images: both open the viewer, so they need to be
+            reachable by keyboard and announced as controls. `data-hero-photo`
+            is the index the script below opens the pair at. */}
+        <button
+          class="photo-button cover-button"
+          type="button"
+          data-hero-photo="0"
+        >
+          <Image
+            src={bannerImage}
+            alt="Tathagata Dey — Senior AI Engineer. Building reliable, impactful AI systems. Focus areas: AI and agents, LLMs in production, evaluation and observability, applied research."
+            width={1740}
+            height={580}
+            densities={[1, 2]}
+            loading="eager"
+            class="cover-image"
+          />
+        </button>
       </div>
     </div>
 
     <div class="container hero-inner">
       <div class="hero-portrait">
-        <Image
-          src={profilePhoto}
-          alt={`Portrait of ${SITE_NAME}`}
-          width={620}
-          height={707}
-          densities={[1, 2]}
-          loading="eager"
-          class="portrait-image"
-        />
+        <button
+          class="photo-button portrait-button"
+          type="button"
+          data-hero-photo="1"
+        >
+          <Image
+            src={profilePhoto}
+            alt={`Portrait of ${SITE_NAME}`}
+            width={620}
+            height={707}
+            densities={[1, 2]}
+            loading="eager"
+            class="portrait-image"
+          />
+        </button>
       </div>
 
       <div class="hero-copy">
         <div class="eyebrow">
-          <p class="eyebrow-line">Senior AI Engineer &middot; Coupa Software</p>
+          <p class="eyebrow-line">
+            Senior AI Engineer &middot; Alum, IIT Bombay
+          </p>
           <a
             class="eyebrow-line eyebrow-venture"
             href={venture.href}
@@ -147,26 +189,26 @@ const profileLinks = [
           >
             <span class="venture-dot" aria-hidden="true"></span>
             {venture.role} &middot; {venture.name}
-            <span class="venture-arrow" aria-hidden="true">&#8599;</span>
+            <span class="venture-arrow" aria-hidden="true">
+              &#8599;
+            </span>
           </a>
         </div>
         <h1>{SITE_NAME}</h1>
-        <p class="hero-lede">
+        <!-- <p class="hero-lede">
           I build applied machine learning systems for enterprise software, and write about
           the research behind them.
         </p>
-        <p class="hero-meta">M.Tech in Computer Science (AI) &middot; IIT Bombay</p>
-        <div class="hero-actions">
-          <a class="btn" href="/projects/">View projects</a>
-          <a class="btn btn-quiet" href={SOCIAL_LINKS.email}>Get in touch</a>
-        </div>
+        <p class="hero-meta">M.Tech in Computer Science (AI) &middot; IIT Bombay</p> -->
         <nav class="hero-links" aria-label="Profiles">
           {profileLinks.map((link) => (
             <a
               href={link.href}
-              target={link.external ? '_blank' : undefined}
-              rel={link.external ? 'noopener noreferrer' : undefined}
-            >{link.label}</a>
+              target={link.external ? "_blank" : undefined}
+              rel={link.external ? "noopener noreferrer" : undefined}
+            >
+              {link.label}
+            </a>
           ))}
         </nav>
       </div>
@@ -174,13 +216,16 @@ const profileLinks = [
   </section>
 
   {pinned.length > 0 && (
-    <section class="section section-pinned">
+    <section class="section section-pinned" aria-label="Latest note">
+      {/* No section label: the note announces itself. `aria-label` keeps the
+          section identifiable now that it has no heading, and the empty first
+          grid column is kept so the panel still lines up with the section
+          bodies below it. */}
       <div class="container section-grid">
-        <h2 class="section-label">Pinned</h2>
         <div class="section-body">
-          <NotesPanel notes={pinned} />
+          <NotesPanel notes={pinned} announcement />
           <nav class="pinned-links" aria-label="More notes">
-            <a href="/blog/">All notes &amp; writing</a>
+            <a href="/blog/">All notes &amp; writing <span class="link-arrow" aria-hidden="true">&rarr;</span></a>
           </nav>
         </div>
       </div>
@@ -192,15 +237,17 @@ const profileLinks = [
       <h2 class="section-label">About</h2>
       <div class="section-body">
         <p>
-          I'm an AI Engineer at Coupa Software, where I work on applied machine learning for
-          enterprise products. I completed my M.Tech in Computer Science (specializing in AI)
-          at IIT Bombay, where my research was recognised with the Best Research Poster Award.
+          I'm a <b>Senior AI Engineer</b> at Coupa Software, where I work on
+          applied machine learning for enterprise products. I completed my
+          M.Tech in Computer Science (specializing in AI) at <b>IIT Bombay</b>,
+          where my research was recognised with the Best Research Poster Award.
+          Recently I built an independent venture on Quant research named as{" "}
+          <b>BruteQuantLabs</b>
         </p>
         <p>
-          Outside of work, I'm a sports enthusiast, a music lover, and a bibliophile — always
-          planning the next trip to the mountains.
+          Outside of work, I'm a sports enthusiast, a music lover, and a
+          bibliophile — always planning the next trip to the <b>mountains</b>.
         </p>
-        <p class="interests">{interests.join(' · ')}</p>
       </div>
     </div>
   </section>
@@ -209,12 +256,9 @@ const profileLinks = [
     <div class="container section-grid">
       <h2 class="section-label">Focus</h2>
       <div class="section-body">
-        <ul class="focus-list">
-          {focusAreas.map((area) => (
-            <li>
-              <h3>{area.title}</h3>
-              <p>{area.body}</p>
-            </li>
+        <ul class="keyword-list">
+          {keywords.map((keyword) => (
+            <li>{keyword}</li>
           ))}
         </ul>
       </div>
@@ -227,21 +271,24 @@ const profileLinks = [
         <h2 class="section-label">Selected</h2>
         <div class="section-body">
           <ul class="work-list">
-            {featured.map((item) => item && (
-              <li>
-                <a href={item.href}>
-                  <span class="work-label">{item.label}</span>
-                  <span class="work-title">{item.title}</span>
-                  <span class="work-description">{item.description}</span>
-                  {item.meta && <span class="work-meta">{item.meta}</span>}
-                </a>
-              </li>
-            ))}
+            {featured.map(
+              (item) =>
+                item && (
+                  <li>
+                    <a href={item.href}>
+                      <span class="work-label">{item.label}</span>
+                      <span class="work-title">{item.title}</span>
+                      <span class="work-description">{item.description}</span>
+                      {item.meta && <span class="work-meta">{item.meta}</span>}
+                    </a>
+                  </li>
+                ),
+            )}
           </ul>
           <nav class="work-links" aria-label="Browse more">
-            <a href="/projects/">All projects</a>
-            <a href="/research/">All research</a>
-            <a href="/blog/">All writing</a>
+            <a href="/projects/">All projects <span class="link-arrow" aria-hidden="true">&rarr;</span></a>
+            <a href="/research/">All research <span class="link-arrow" aria-hidden="true">&rarr;</span></a>
+            <a href="/blog/">All writing <span class="link-arrow" aria-hidden="true">&rarr;</span></a>
           </nav>
         </div>
       </div>
@@ -253,23 +300,34 @@ const profileLinks = [
       <h2 class="section-label">Contact</h2>
       <div class="section-body">
         <p>
-          Open to conversations about applied machine learning, research collaboration, and
-          1:1 mentoring sessions.
+          Open to conversations about applied machine learning, research
+          collaboration, and 1:1 mentoring sessions.
         </p>
         <div class="contact-actions">
-          <a class="btn" href={SOCIAL_LINKS.email}>Email me</a>
-          <a class="btn btn-quiet" href={SOCIAL_LINKS.topmate} target="_blank" rel="noopener noreferrer">Book a session</a>
+          <a class="btn" href={SOCIAL_LINKS.email}>
+            Email me
+          </a>
+          <a
+            class="btn btn-quiet"
+            href={SOCIAL_LINKS.topmate}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Book a session
+          </a>
         </div>
       </div>
     </div>
   </section>
+
+  <Lightbox />
 </BaseLayout>
 
 <style>
   /* ---------- Hero ---------- */
 
   .hero {
-    padding: 0 0 clamp(3rem, 6vw, 5rem);
+    padding: 0 0 clamp(1.75rem, 3vw, 2.5rem);
   }
 
   /* Cover band. Driven by the scroll handler at the bottom of this file:
@@ -284,32 +342,89 @@ const profileLinks = [
     will-change: opacity, transform;
   }
 
-  /* Natural 3:1 proportions, so none of the banner's own text is cropped. */
+  /* The source banner is 3:1 (2172×724), which reads as a tall block on a wide
+     screen — so it's cropped to roughly 3.9:1 here for a shorter band.
+
+     The crop is not centred. Measured against the artwork, there are only
+     ~24px of clear space above his hair but ~110px of empty wash below the
+     icon labels, so `15%` takes the height off the bottom almost entirely and
+     keeps every line of the banner's own text. Changing those numbers means
+     re-checking the labels — "Evaluation & Observability" wraps to two lines
+     and is the first thing a deeper crop clips.
+
+     Phones keep the full 3:1 (see the 640px block below): the band is short
+     there in absolute terms already, and cropping only shrinks the text. */
   .cover-image {
     width: 100%;
     height: auto;
-    aspect-ratio: 2172 / 724;
+    aspect-ratio: 2172 / 680;
     object-fit: cover;
+    object-position: center 15%;
   }
 
+  /* Both hero photos are buttons that open the viewer. Stripped back to
+     nothing so they still read as photographs, not controls — the cursor and
+     the focus ring are the only affordances. */
+  .photo-button {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+    line-height: 0;
+  }
+
+  .photo-button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  /* The band's corners are clipped by .hero-cover, so the button inside it
+     must not introduce a second, unrounded box. */
+  .cover-button {
+    border-radius: inherit;
+    overflow: hidden;
+  }
+
+  /* The portrait stacks above the copy rather than sitting beside it. Tried
+     two columns; it indents the name and the lede by the portrait's width, so
+     they no longer line up with the band's left edge or with the section
+     labels further down, and the hero reads as floating mid-page. The empty
+     space to the right of the lede is the lesser cost. */
   .hero-portrait {
     /* The band is transformed, which paints it above in-flow content, so the
        photo needs its own positioned context to sit on top of it. */
     position: relative;
     z-index: 1;
     width: 100%;
-    max-width: 10.5rem;
-    /* Pulls the photo up so it straddles the band, LinkedIn-style. */
-    margin-top: clamp(-4.25rem, -8vw, -3rem);
-    margin-bottom: 1.5rem;
+    max-width: 14.5rem;
+    /* Pulls the photo up so it straddles the band, LinkedIn-style.
+       Kept shallow and proportional to the viewport: the banner's own icon
+       labels ("AI & Agents" and the rest) sit close to the bottom of the
+       cropped band, and a deeper overlap covers the first of them. The band
+       scales with the page width, so the overlap has to as well — a fixed
+       value clears the labels at one width and collides at the next.
+
+       Measured against the band as currently cropped (2172/680 at 15%), the
+       wash under the label row leaves 26% of the rendered band height clear —
+       58px at a 760px viewport, 90px once the container hits its max width.
+       The values below sit just inside that at every width; the `-5.25rem`
+       floor exists because past ~1250px the band stops growing while `vw`
+       keeps going. Re-crop the band and these need recomputing: a shorter
+       band brings the labels nearer the bottom edge and leaves less room. */
+    margin-top: clamp(-5.25rem, -5vw, -0.75rem);
+    /* Photo to text. Part of the hero's vertical rhythm, kept in step with
+       the tightened gaps between the text blocks below. */
+    margin-bottom: 1.1rem;
   }
 
   /* Two identities, stacked: the day job, then the startup. */
   .eyebrow {
     display: grid;
     justify-items: start;
-    gap: 0.4rem;
-    margin: 0 0 1.25rem;
+    gap: 0.35rem;
+    margin: 0 0 0.7rem;
   }
 
   .eyebrow-line {
@@ -346,8 +461,15 @@ const profileLinks = [
   }
 
   @keyframes venture-pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.3; transform: scale(0.75); }
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.3;
+      transform: scale(0.75);
+    }
   }
 
   .venture-arrow {
@@ -360,7 +482,7 @@ const profileLinks = [
   }
 
   .hero h1 {
-    margin: 0 0 1.5rem;
+    margin: 0 0 0.7rem;
     font-size: clamp(2.6rem, 6vw, 4.25rem);
     line-height: 1.04;
     letter-spacing: -0.02em;
@@ -368,13 +490,13 @@ const profileLinks = [
 
   .hero-lede {
     max-width: 32rem;
-    margin: 0 0 1rem;
+    margin: 0 0 0.55rem;
     font-size: clamp(1.05rem, 1.6vw, 1.2rem);
     line-height: 1.6;
   }
 
   .hero-meta {
-    margin: 0 0 2.25rem;
+    margin: 0 0 1.3rem;
     font-size: 0.9rem;
     color: var(--color-text-muted);
   }
@@ -421,14 +543,14 @@ const profileLinks = [
   /* ---------- Shared section scaffolding ---------- */
 
   .section {
-    padding: 0 0 clamp(3.5rem, 6vw, 5rem);
+    padding: 0 0 clamp(1.75rem, 3vw, 2.5rem);
     /* Keeps #contact clear of the sticky header when jumped to. */
     scroll-margin-top: 4rem;
   }
 
   /* Every .section sits below the hero, so each one opens with a hairline rule. */
   .section > .container {
-    padding-top: clamp(3.5rem, 6vw, 5rem);
+    padding-top: clamp(1.75rem, 3vw, 2.5rem);
     border-top: 1px solid var(--color-border);
   }
 
@@ -464,33 +586,28 @@ const profileLinks = [
     margin-bottom: 0;
   }
 
-  .section-body > p.interests {
-    font-size: 0.9rem;
-    letter-spacing: 0.01em;
-  }
+  /* ---------- Focus ----------
+     Keywords only, as a wrapping set of chips. No descriptions: the About
+     paragraph above already says what the work is, so a paragraph per keyword
+     only repeated it. */
 
-  /* ---------- Focus ---------- */
-
-  .focus-list {
+  .keyword-list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
 
-  .focus-list h3 {
-    margin: 0 0 0.3rem;
-    font-family: var(--font-body);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: 0;
-  }
-
-  .focus-list p {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.97rem;
+  .keyword-list li {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--color-text);
   }
 
   /* ---------- Selected work ---------- */
@@ -554,19 +671,48 @@ const profileLinks = [
     margin-top: 2rem;
   }
 
-  .work-links a {
+  /* These are the only ways out of a section, so they read as links rather
+     than as more muted metadata: accent-coloured at rest, underlined on
+     hover, each with an arrow that nudges. The arrow is real markup kept out
+     of the accessibility tree, so no screen reader announces a glyph. */
+  .work-links a,
+  .pinned-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--color-text-muted);
+    font-weight: 600;
+    color: var(--color-accent);
     text-decoration: none;
-    transition: color var(--transition-fast);
+    transition: opacity var(--transition-fast);
   }
 
-  .work-links a:hover {
-    color: var(--color-accent);
+  .work-links a:hover,
+  .pinned-links a:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .link-arrow {
+    transition: transform var(--transition-fast);
+  }
+
+  .work-links a:hover .link-arrow,
+  .pinned-links a:hover .link-arrow {
+    transform: translateX(3px);
   }
 
   /* ---------- Pinned notes ---------- */
+
+  /* This section has no label, so auto-placement would drop the panel into the
+     narrow first column meant for one. Hold it in the second column instead,
+     where it lines up with every other section's body. Reset at 900px, below
+     which .section-grid is a single column and asking for column 2 would
+     conjure an empty one. */
+  .section-pinned .section-body {
+    grid-column: 2;
+  }
 
   /* The panel reads better at prose width than stretched across the whole
      section body, which can run wide on a large screen. */
@@ -579,18 +725,6 @@ const profileLinks = [
     flex-wrap: wrap;
     gap: 1.75rem;
     margin-top: 1.25rem;
-  }
-
-  .pinned-links a {
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--color-text-muted);
-    text-decoration: none;
-    transition: color var(--transition-fast);
-  }
-
-  .pinned-links a:hover {
-    color: var(--color-accent);
   }
 
   /* ---------- Contact ---------- */
@@ -609,17 +743,21 @@ const profileLinks = [
       grid-template-columns: minmax(0, 1fr);
       gap: 1rem;
     }
+
+    .section-pinned .section-body {
+      grid-column: 1;
+    }
   }
 
   /* Phones: tighter rhythm, smaller portrait, slightly smaller type so each
      section reads as one compact block instead of a long scroll. */
   @media (max-width: 640px) {
     .hero {
-      padding: 0 0 2.5rem;
+      padding: 0 0 1.5rem;
     }
 
     .hero-portrait {
-      max-width: 6.5rem;
+      max-width: 9.5rem;
       /* Shallower overlap on phones, so less of the banner is covered. */
       margin-top: -1.75rem;
       margin-bottom: 1.1rem;
@@ -629,13 +767,19 @@ const profileLinks = [
       margin-top: 1rem;
     }
 
+    /* Full artwork on phones — nothing cropped. */
+    .cover-image {
+      aspect-ratio: 2172 / 724;
+      object-position: center;
+    }
+
     .portrait-image {
       border-width: 3px;
     }
 
     .eyebrow {
-      margin-bottom: 0.85rem;
-      gap: 0.3rem;
+      margin-bottom: 0.55rem;
+      gap: 0.25rem;
     }
 
     /* The type is set per-line now, so the phone sizes go here too. */
@@ -645,17 +789,17 @@ const profileLinks = [
     }
 
     .hero h1 {
-      margin-bottom: 1rem;
+      margin-bottom: 0.55rem;
       font-size: clamp(2.05rem, 9vw, 2.6rem);
     }
 
     .hero-lede {
-      margin-bottom: 0.7rem;
+      margin-bottom: 0.45rem;
       font-size: 1.02rem;
     }
 
     .hero-meta {
-      margin-bottom: 1.5rem;
+      margin-bottom: 1rem;
     }
 
     .hero-links {
@@ -667,11 +811,11 @@ const profileLinks = [
     }
 
     .section {
-      padding-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
     }
 
     .section > .container {
-      padding-top: 2.5rem;
+      padding-top: 1.5rem;
     }
 
     .section-grid {
@@ -683,19 +827,15 @@ const profileLinks = [
       font-size: 0.97rem;
     }
 
-    .section-body > p.interests {
-      font-size: 0.85rem;
+    .keyword-list {
+      gap: 0.35rem;
     }
 
-    .focus-list {
-      gap: 1.35rem;
+    .keyword-list li {
+      padding: 0.25rem 0.65rem;
+      font-size: 0.8rem;
     }
 
-    .focus-list h3 {
-      font-size: 0.97rem;
-    }
-
-    .focus-list p,
     .work-description {
       font-size: 0.93rem;
     }
@@ -730,6 +870,16 @@ const profileLinks = [
       transition: none;
     }
 
+    /* Section links keep the colour and underline; only the nudge goes. */
+    .link-arrow {
+      transition: none;
+    }
+
+    .work-links a:hover .link-arrow,
+    .pinned-links a:hover .link-arrow {
+      transform: none;
+    }
+
     .eyebrow-venture:hover .venture-arrow {
       transform: none;
     }
@@ -748,7 +898,7 @@ const profileLinks = [
 
 <script>
   // Fade the cover band out as it scrolls away.
-  const cover = document.getElementById('hero-cover');
+  const cover = document.getElementById("hero-cover");
 
   if (cover) {
     let frame: number | null = null;
@@ -759,16 +909,30 @@ const profileLinks = [
       // the fade feel sluggish.
       const distance = Math.min(Math.max(cover.offsetHeight, 1), 320);
       const progress = Math.min(Math.max(window.scrollY, 0) / distance, 1);
-      cover.style.setProperty('--cover-progress', String(progress));
+      cover.style.setProperty("--cover-progress", String(progress));
     };
 
-    window.addEventListener('scroll', () => {
-      if (frame === null) frame = requestAnimationFrame(update);
-    }, { passive: true });
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (frame === null) frame = requestAnimationFrame(update);
+      },
+      { passive: true },
+    );
 
-    window.addEventListener('resize', update, { passive: true });
+    window.addEventListener("resize", update, { passive: true });
 
     // Run once, so a restored scroll position starts in the right state.
     update();
   }
+</script>
+
+<script define:vars={{ heroPhotos }}>
+  // Both photos open the same pair, so the viewer's arrows step between the
+  // banner and the portrait — the same behaviour as the gallery mosaic.
+  document.querySelectorAll("[data-hero-photo]").forEach((el) => {
+    el.addEventListener("click", () => {
+      window.openLightbox(heroPhotos, Number(el.dataset.heroPhoto));
+    });
+  });
 </script>

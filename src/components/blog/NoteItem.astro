@@ -12,9 +12,16 @@ import { formatDate, monthKey } from '../../lib/blog';
  */
 interface Props {
   note: CollectionEntry<'notes'>;
+  /**
+   * The home page's treatment: a short announcement rather than a feed row.
+   * Tags are dropped, the body collapses sooner, and a featured note is marked
+   * by its accent edge alone instead of a tinted background. The blog feed
+   * leaves this off and keeps the fuller row.
+   */
+  announcement?: boolean;
 }
 
-const { note } = Astro.props;
+const { note, announcement = false } = Astro.props;
 const { date, tags, title, pin, draft } = note.data;
 const anchor = `note-${note.id}`;
 
@@ -26,10 +33,13 @@ const anchor = `note-${note.id}`;
  * It is a heuristic on text, so a short note carrying a tall image will not be
  * flagged; raise or lower the threshold to taste.
  *
+ * Announcements collapse far sooner, since the point there is a glance and a
+ * link onward rather than the whole note.
+ *
  * Featured and pinned notes collapse like any other — a pin decides *where* a
  * note sits, not how much room it may take.
  */
-const COLLAPSE_OVER_CHARS = 380;
+const COLLAPSE_OVER_CHARS = announcement ? 180 : 380;
 const isLong = (note.body?.length ?? 0) > COLLAPSE_OVER_CHARS;
 const toggleId = `${anchor}-expand`;
 ---
@@ -40,6 +50,7 @@ const toggleId = `${anchor}-expand`;
   data-tags={tags.join('|')}
   data-month={monthKey(date)}
   data-pin={pin}
+  data-announcement={announcement ? '' : undefined}
 >
   <Image class="note-avatar" src={avatar} alt="" width={80} height={80} loading="lazy" />
 
@@ -90,7 +101,9 @@ const toggleId = `${anchor}-expand`;
       </label>
     )}
 
-    {tags.length > 0 && (
+    {/* An announcement carries no tags: it is read, not filed. The feed keeps
+        them, since that is where tags do the filtering. */}
+    {!announcement && tags.length > 0 && (
       <div class="note-tags">{tags.map((tag) => <Tag label={tag} />)}</div>
     )}
   </div>
@@ -157,6 +170,23 @@ const toggleId = `${anchor}-expand`;
 
   /* A featured note gets a touch more presence in the body copy too. */
   .note[data-pin='featured'] .note-title { font-size: 1.1rem; }
+
+  /* --- announcement ---
+     The home page's version: no tint behind a featured note, so it sits on the
+     page rather than in a highlighted box. The accent edge does the marking
+     instead, thicker than the feed's, and the badge keeps its fill — between
+     them the note still reads as the standout without a second background
+     colour in the hero's neighbourhood. */
+  .note[data-announcement][data-pin='featured'] {
+    background: var(--color-bg);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  /* Shorter than the feed's clamp — a glance, then "Show more" or the link
+     out to the full feed. */
+  .note[data-announcement] .note-body[data-clamp] {
+    max-height: 6rem;
+  }
 
   .note-avatar {
     flex-shrink: 0;

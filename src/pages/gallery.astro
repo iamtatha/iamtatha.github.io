@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Lightbox from '../components/Lightbox.astro';
 
 /* --- the professional mosaic --- */
 
@@ -255,36 +256,10 @@ const media = {
     </div>
   </section>
 
-  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
-    <button class="lightbox-close" type="button" aria-label="Close">&times;</button>
-    <button class="lightbox-prev" type="button" aria-label="Previous">&#8249;</button>
-    <button class="lightbox-next" type="button" aria-label="Next">&#8250;</button>
-
-    <figure class="lightbox-figure">
-      <img id="lightbox-img" src="" alt="" />
-      <video id="lightbox-video" controls playsinline hidden></video>
-      <iframe
-        id="lightbox-embed"
-        title="Travel clip"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowfullscreen
-        hidden></iframe>
-      <figcaption>
-        <strong id="lightbox-title"></strong>
-        <span id="lightbox-note"></span>
-      </figcaption>
-    </figure>
-  </div>
+  <Lightbox />
 </BaseLayout>
 
 <script define:vars={{ media }}>
-  const lightbox = document.getElementById('lightbox');
-  const img = document.getElementById('lightbox-img');
-  const video = document.getElementById('lightbox-video');
-  const embed = document.getElementById('lightbox-embed');
-  const titleEl = document.getElementById('lightbox-title');
-  const noteEl = document.getElementById('lightbox-note');
-
   /* --- filtering the mosaic --- */
 
   const tiles = [...document.querySelectorAll('.mosaic .tile')];
@@ -314,93 +289,30 @@ const media = {
     applyFilter();
   });
 
-  /* --- the lightbox --- */
+  /* --- opening the lightbox --- */
 
-  // Arrows walk whatever is on screen, so stepping through a filtered mosaic
-  // never lands on a photo the filter has hidden.
-  let group = 'work';
-  let order = [];
-  let cursor = 0;
-  let lastFocused = null;
-
-  function visibleIndices(name) {
-    if (name !== 'work') return media[name].map((_, i) => i);
-    return tiles.map((tile, i) => (tile.hidden ? -1 : i)).filter((i) => i >= 0);
-  }
-
-  function render() {
-    const item = media[group][order[cursor]];
-    if (!item) return;
-
-    // Reset all three players first; only one is ever shown, and a video left
-    // playing behind a hidden element would keep its audio going.
-    video.pause();
-    video.removeAttribute('src');
-    embed.removeAttribute('src');
-    img.hidden = true;
-    video.hidden = true;
-    embed.hidden = true;
-
-    if (item.kind === 'file') {
-      video.src = item.clip;
-      video.poster = item.src;
-      video.hidden = false;
-    } else if (item.kind === 'embed') {
-      embed.src = item.clip;
-      embed.hidden = false;
-    } else {
-      img.src = item.src;
-      img.alt = item.title;
-      img.hidden = false;
-    }
-
-    titleEl.textContent = item.title;
-    noteEl.textContent = item.note;
-  }
-
-  function step(delta) {
-    if (!order.length) return;
-    cursor = (cursor + delta + order.length) % order.length;
-    render();
-  }
-
-  function open(name, index) {
-    group = name;
-    order = visibleIndices(name);
-    cursor = Math.max(0, order.indexOf(index));
-    lastFocused = document.activeElement;
-    render();
-    lightbox.hidden = false;
-    document.body.style.overflow = 'hidden';
-    lightbox.querySelector('.lightbox-close')?.focus();
-  }
-
-  function close() {
-    video.pause();
-    video.removeAttribute('src');
-    embed.removeAttribute('src');
-    lightbox.hidden = true;
-    document.body.style.overflow = '';
-    lastFocused?.focus();
+  // Only what the filter is currently showing is handed over, so the viewer's
+  // arrows never land on a photo the filter has hidden. The mosaic is the only
+  // filtered group; travel always passes its whole list.
+  function visibleList(name) {
+    if (name !== 'work') return media[name].map((item, i) => ({ item, i }));
+    return media[name]
+      .map((item, i) => ({ item, i }))
+      .filter(({ i }) => !tiles[i]?.hidden);
   }
 
   document.querySelectorAll('[data-group][data-index]').forEach((el) => {
-    el.addEventListener('click', () => open(el.dataset.group, Number(el.dataset.index)));
-  });
+    el.addEventListener('click', () => {
+      const name = el.dataset.group;
+      const clicked = Number(el.dataset.index);
+      const shown = visibleList(name);
+      const start = shown.findIndex(({ i }) => i === clicked);
 
-  lightbox?.querySelector('.lightbox-close')?.addEventListener('click', close);
-  lightbox?.querySelector('.lightbox-prev')?.addEventListener('click', () => step(-1));
-  lightbox?.querySelector('.lightbox-next')?.addEventListener('click', () => step(1));
-
-  lightbox?.addEventListener('click', (event) => {
-    if (event.target === lightbox || event.target.classList.contains('lightbox-figure')) close();
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (lightbox?.hidden) return;
-    if (event.key === 'Escape') close();
-    if (event.key === 'ArrowLeft') step(-1);
-    if (event.key === 'ArrowRight') step(1);
+      window.openLightbox(
+        shown.map(({ item }) => item),
+        Math.max(start, 0)
+      );
+    });
   });
 </script>
 
@@ -791,89 +703,7 @@ const media = {
     color: var(--color-text-muted);
   }
 
-  /* --- lightbox --- */
-
-  .lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    background: rgba(0, 0, 0, 0.88);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-  }
-
-  .lightbox-figure {
-    margin: 0;
-    max-width: min(92vw, 1000px);
-    width: 100%;
-  }
-
-  .lightbox-figure img,
-  .lightbox-figure video {
-    max-width: 100%;
-    max-height: 78vh;
-    margin: 0 auto;
-    display: block;
-    border-radius: var(--radius);
-  }
-
-  .lightbox-figure iframe {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    max-height: 78vh;
-    display: block;
-    border: 0;
-    border-radius: var(--radius);
-  }
-
-  .lightbox-figure figcaption {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    margin-top: 0.85rem;
-    text-align: center;
-    color: #ece7dd;
-    font-size: 0.88rem;
-  }
-
-  #lightbox-title {
-    font-family: var(--font-display);
-    font-weight: var(--font-display-weight);
-    font-size: 1rem;
-  }
-
-  #lightbox-note {
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 0.82rem;
-  }
-
-  .lightbox-close,
-  .lightbox-prev,
-  .lightbox-next {
-    position: absolute;
-    border: none;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    cursor: pointer;
-    border-radius: 999px;
-    width: 2.5rem;
-    height: 2.5rem;
-    font-size: 1.5rem;
-    line-height: 1;
-    transition: background var(--transition-fast);
-  }
-
-  .lightbox-close:hover,
-  .lightbox-prev:hover,
-  .lightbox-next:hover {
-    background: rgba(255, 255, 255, 0.26);
-  }
-
-  .lightbox-close { top: 1.5rem; right: 1.5rem; }
-  .lightbox-prev { left: 1.5rem; top: 50%; transform: translateY(-50%); }
-  .lightbox-next { right: 1.5rem; top: 50%; transform: translateY(-50%); }
+  /* The viewer's own styles live in src/components/Lightbox.astro. */
 
   /* --- narrower screens ---
      The footprints are remapped rather than flattened, so the mosaic stays
@@ -943,10 +773,6 @@ const media = {
       margin-top: 0;
     }
 
-    .lightbox { padding: 1rem; }
-    .lightbox-close { top: 0.75rem; right: 0.75rem; }
-    .lightbox-prev { left: 0.5rem; }
-    .lightbox-next { right: 0.5rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {

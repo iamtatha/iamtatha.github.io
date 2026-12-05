@@ -44,6 +44,12 @@ function isActive(href: string) {
       </button>
     </div>
   </div>
+
+  {/* Blurs the page while the mobile menu is open, and doubles as the
+      tap-anywhere-to-close target. Sits below the header in z-order, so the
+      header and the menu itself stay sharp. Not `hidden`, because the fade
+      needs the element in the layout — see the stylesheet below. */}
+  <div id="nav-backdrop" class="nav-backdrop"></div>
 </header>
 
 <style>
@@ -130,14 +136,43 @@ function isActive(href: string) {
     background: var(--color-text);
   }
 
+  /* Desktop never shows it, and `display: none` here also means a resize out
+     of the mobile layout drops it without any JS having to notice. */
+  .nav-backdrop {
+    display: none;
+  }
+
   @media (max-width: 720px) {
     .nav-toggle { display: flex; }
+
+    /* Starts below the header so the bar itself is never blurred. The tint
+       alone is what dims the page where `backdrop-filter` is unsupported. */
+    .nav-backdrop {
+      display: block;
+      position: fixed;
+      inset: 4rem 0 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--color-bg) 30%, transparent);
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition-fast);
+    }
+
+    .nav-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
 
     .site-nav {
       position: absolute;
       top: 4rem;
       left: 0;
       right: 0;
+      /* Above .nav-backdrop, which is its sibling inside the header's own
+         stacking context — without this the backdrop would cover the menu. */
+      z-index: 45;
       background: var(--color-bg);
       border-bottom: 1px solid var(--color-border);
       display: none;
@@ -162,9 +197,27 @@ function isActive(href: string) {
 <script>
   const toggle = document.getElementById('nav-toggle');
   const nav = document.getElementById('site-nav');
+  const backdrop = document.getElementById('nav-backdrop');
+
+  function setOpen(open: boolean) {
+    nav?.classList.toggle('open', open);
+    backdrop?.classList.toggle('open', open);
+    toggle?.setAttribute('aria-expanded', String(open));
+  }
 
   toggle?.addEventListener('click', () => {
-    const isOpen = nav?.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', String(Boolean(isOpen)));
+    setOpen(!nav?.classList.contains('open'));
+  });
+
+  // The backdrop covers the page while the menu is open, so a tap on it would
+  // otherwise do nothing at all — closing is the expected response.
+  backdrop?.addEventListener('click', () => setOpen(false));
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && nav?.classList.contains('open')) {
+      setOpen(false);
+      // Return focus to the control that opened the menu.
+      (toggle as HTMLElement | null)?.focus();
+    }
   });
 </script>
