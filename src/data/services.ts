@@ -4,13 +4,13 @@ import { SOCIAL_LINKS } from './site';
 export const TOPMATE = {
   name: 'Tathagata Dey',
   role: 'AI Developer, Educator & Mentor',
-  rating: 4.9,
+  rating: 4.8,
   ratingOutOf: 5,
   href: SOCIAL_LINKS.topmate,
   handle: 'topmate.io/tathagata_dey',
   metrics: [
-    { value: '150+', label: 'sessions taken' },
-    { value: '100+', label: 'students mentored' },
+    { value: '200+', label: 'sessions taken' },
+    { value: '150+', label: 'students mentored' },
   ],
   /** What sessions actually get booked for — drawn from the packages below. */
   topics: [

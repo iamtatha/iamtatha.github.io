@@ -1,17 +1,17 @@
 ---
-import { getCollection } from 'astro:content';
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ResearchLinks from '../../components/ResearchLinks.astro';
-import { RESEARCH_PROFILES } from '../../data/site';
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ResearchLinks from "../../components/ResearchLinks.astro";
+import { RESEARCH_PROFILES } from "../../data/site";
 
-const all = await getCollection('research');
+const all = await getCollection("research");
 
 /**
  * Newest first. Many entries share a year, so `order` — which is curated by
  * hand, newest first — breaks the tie and keeps the sequence stable.
  */
 const byDate = [...all].sort(
-  (a, b) => b.data.year - a.data.year || a.data.order - b.data.order
+  (a, b) => b.data.year - a.data.year || a.data.order - b.data.order,
 );
 
 /**
@@ -19,38 +19,39 @@ const byDate = [...all].sort(
  * type; the kind is carried on each entry as a coloured chip instead. Talks
  * and posters stay separate, since they are a different kind of thing.
  */
-const PUBLICATION_KINDS = ['journal', 'conference', 'chapter', 'preprint'];
+const PUBLICATION_KINDS = ["journal", "conference", "chapter", "preprint"];
 
 const groups = [
   {
-    key: 'publications',
-    label: 'Publications',
-    short: 'Publications',
-    note: 'Journal articles, conference and workshop papers, book chapters, and preprints — newest first.',
+    key: "publications",
+    label: "Publications",
+    short: "Publications",
+    note: "Journal articles, conference and workshop papers, book chapters, and preprints — newest first.",
     items: byDate.filter((e) => PUBLICATION_KINDS.includes(e.data.kind)),
   },
   {
-    key: 'talk',
-    label: 'Talks',
-    short: 'Talks',
-    note: 'Conference and seminar presentations.',
-    items: byDate.filter((e) => e.data.kind === 'talk'),
+    key: "talk",
+    label: "Talks",
+    short: "Talks",
+    note: "Conference and seminar presentations.",
+    items: byDate.filter((e) => e.data.kind === "talk"),
   },
   {
-    key: 'poster',
-    label: 'Posters',
-    short: 'Posters',
-    note: 'Symposium and conference posters.',
-    items: byDate.filter((e) => e.data.kind === 'poster'),
+    key: "poster",
+    label: "Posters",
+    short: "Posters",
+    note: "Symposium and conference posters.",
+    items: byDate.filter((e) => e.data.kind === "poster"),
   },
 ].filter((g) => g.items.length > 0);
 
 const profiles = RESEARCH_PROFILES;
 
 /** Marks my own name in an author list so it stands out when scanning. */
-const SELF = ['Tathagata Dey', 'T. Dey'];
+const SELF = ["Tathagata Dey", "T. Dey"];
 const isSelf = (name: string) => SELF.includes(name.trim());
 ---
+
 <BaseLayout
   title="Research"
   description="Publications, talks, and posters by Tathagata Dey — generative AI and NLP at CFILT, IIT Bombay, and earlier computational biology work."
@@ -59,9 +60,18 @@ const isSelf = (name: string) => SELF.includes(name.trim());
     <div class="container">
       <h1>Research</h1>
       <p class="page-lede">
-        Around three years on generative AI and natural language processing at the CFILT Lab,
-        IIT Bombay, under Prof. Pushpak Bhattacharyya — following four years in computational
-        biology and bioinformatics at CIRE, Kolkata.
+        My love for research has been long standing and across domains. I love
+        exploring and finding out answers to unknown mysteries. I have been
+        pursuing <b>enterprise-level research problems</b> at my current
+        organisation. Previously, I was part of the{" "}
+        <b>Centre For Indian Language Technology (CFILT) Lab, IIT Bombay</b>,
+        under the guidance of the late <i>Prof. Pushpak Bhattacharyya</i>. There
+        I worked in the research of machine learning and AI. Before that, I
+        contributed to the world of Computational Biology working in{" "}
+        <b>
+          Centre for Interdisciplinary Research and Education, Kolkata (CIRE)
+        </b>{" "}
+        under the late <i>Prof. Ashesh Nandy</i> and <i>Prof. Subhash Basak</i>.
       </p>
       <nav class="profile-links" aria-label="Research profiles">
         {profiles.map((p) => (
@@ -100,7 +110,8 @@ const isSelf = (name: string) => SELF.includes(name.trim());
             {group.label}
           </h2>
           <p class="section-count">
-            {group.items.length} {group.items.length === 1 ? 'entry' : 'entries'}
+            {group.items.length}{" "}
+            {group.items.length === 1 ? "entry" : "entries"}
           </p>
           <p class="section-note">{group.note}</p>
         </div>
@@ -115,7 +126,7 @@ const isSelf = (name: string) => SELF.includes(name.trim());
               <li
                 class="entry"
                 data-kind={e.data.kind}
-                data-highlight={e.data.highlight ? '' : undefined}
+                data-highlight={e.data.highlight ? "" : undefined}
               >
                 <h3>{e.data.title}</h3>
 
@@ -123,7 +134,7 @@ const isSelf = (name: string) => SELF.includes(name.trim());
                   <p class="entry-authors">
                     {e.data.authors.map((name, i) => (
                       <>
-                        {i > 0 && ', '}
+                        {i > 0 && ", "}
                         {isSelf(name) ? <strong>{name}</strong> : name}
                       </>
                     ))}
@@ -132,10 +143,13 @@ const isSelf = (name: string) => SELF.includes(name.trim());
 
                 <p class="entry-venue">
                   {e.data.venue} &middot; {e.data.year}
-                  {e.data.status === 'preprint' && e.data.kind !== 'preprint' && (
-                    <span class="entry-badge">Preprint</span>
+                  {e.data.status === "preprint" &&
+                    e.data.kind !== "preprint" && (
+                      <span class="entry-badge">Preprint</span>
+                    )}
+                  {e.data.highlight && (
+                    <span class="entry-selected">Selected</span>
                   )}
-                  {e.data.highlight && <span class="entry-selected">Selected</span>}
                 </p>
 
                 {e.data.about && (
@@ -148,7 +162,11 @@ const isSelf = (name: string) => SELF.includes(name.trim());
                         A checkbox rather than a script, so it still opens if
                         the page's JavaScript never runs. Shown in full on
                         desktop, where there is room. */}
-                    <input type="checkbox" id={`about-${e.id}`} class="about-toggle visually-hidden" />
+                    <input
+                      type="checkbox"
+                      id={`about-${e.id}`}
+                      class="about-toggle visually-hidden"
+                    />
                     <label class="about-more" for={`about-${e.id}`}>
                       <span class="about-more-open">Show description</span>
                       <span class="about-more-close">Hide description</span>
@@ -178,11 +196,16 @@ const isSelf = (name: string) => SELF.includes(name.trim());
     letter-spacing: -0.02em;
   }
 
+  /* A longer measure and a slightly smaller size than the other pages' ledes,
+     because this one is a paragraph rather than a single sentence: at 38rem and
+     1.1rem it ran to nine lines in a column a third the width of the page. The
+     leading is opened up to 1.7 to carry the wider measure — the longer the
+     line, the more space the eye needs to find the start of the next one. */
   .page-lede {
-    max-width: 38rem;
+    max-width: 50rem;
     margin: 0;
-    font-size: clamp(1rem, 1.4vw, 1.1rem);
-    line-height: 1.6;
+    font-size: clamp(0.95rem, 1.15vw, 1rem);
+    line-height: 1.7;
     color: var(--color-text-muted);
   }
 
@@ -200,12 +223,20 @@ const isSelf = (name: string) => SELF.includes(name.trim());
     gap: 0.5rem;
     background: transparent;
     border-color: var(--color-border);
-    border-color: color-mix(in srgb, var(--profile-color) 34%, var(--color-border));
+    border-color: color-mix(
+      in srgb,
+      var(--profile-color) 34%,
+      var(--color-border)
+    );
     color: var(--color-text-muted);
   }
 
   .btn.profile-link:hover {
-    border-color: color-mix(in srgb, var(--profile-color) 72%, var(--color-border));
+    border-color: color-mix(
+      in srgb,
+      var(--profile-color) 72%,
+      var(--color-border)
+    );
     color: var(--color-text);
   }
 
@@ -224,21 +255,63 @@ const isSelf = (name: string) => SELF.includes(name.trim());
      section heads, the index chips, and the per-entry venue chips all stay in
      step from a single place. */
 
-  [data-kind='publications'] { --kind: #1c4fb0; --kind-tint: #eef3fc; }
-  [data-kind='journal']      { --kind: #1c4fb0; --kind-tint: #eef3fc; }
-  [data-kind='conference']   { --kind: #0f766e; --kind-tint: #eaf7f5; }
-  [data-kind='chapter']      { --kind: #9a5b06; --kind-tint: #fcf4e8; }
-  [data-kind='preprint']     { --kind: #6a46a8; --kind-tint: #f5f1fc; }
-  [data-kind='talk']         { --kind: #a63d5e; --kind-tint: #fdeff3; }
-  [data-kind='poster']       { --kind: #3f6212; --kind-tint: #f2f8e8; }
+  [data-kind="publications"] {
+    --kind: #1c4fb0;
+    --kind-tint: #eef3fc;
+  }
+  [data-kind="journal"] {
+    --kind: #1c4fb0;
+    --kind-tint: #eef3fc;
+  }
+  [data-kind="conference"] {
+    --kind: #0f766e;
+    --kind-tint: #eaf7f5;
+  }
+  [data-kind="chapter"] {
+    --kind: #9a5b06;
+    --kind-tint: #fcf4e8;
+  }
+  [data-kind="preprint"] {
+    --kind: #6a46a8;
+    --kind-tint: #f5f1fc;
+  }
+  [data-kind="talk"] {
+    --kind: #a63d5e;
+    --kind-tint: #fdeff3;
+  }
+  [data-kind="poster"] {
+    --kind: #3f6212;
+    --kind-tint: #f2f8e8;
+  }
 
-  :global([data-theme='dark']) [data-kind='publications'] { --kind: #7ba5f5; --kind-tint: #141a26; }
-  :global([data-theme='dark']) [data-kind='journal']      { --kind: #7ba5f5; --kind-tint: #141a26; }
-  :global([data-theme='dark']) [data-kind='conference']   { --kind: #51b9ab; --kind-tint: #0e1a19; }
-  :global([data-theme='dark']) [data-kind='chapter']      { --kind: #e0aa60; --kind-tint: #1c1610; }
-  :global([data-theme='dark']) [data-kind='preprint']     { --kind: #b79ae5; --kind-tint: #16131e; }
-  :global([data-theme='dark']) [data-kind='talk']         { --kind: #e68ea8; --kind-tint: #201319; }
-  :global([data-theme='dark']) [data-kind='poster']       { --kind: #a8ca6c; --kind-tint: #151b0f; }
+  :global([data-theme="dark"]) [data-kind="publications"] {
+    --kind: #7ba5f5;
+    --kind-tint: #141a26;
+  }
+  :global([data-theme="dark"]) [data-kind="journal"] {
+    --kind: #7ba5f5;
+    --kind-tint: #141a26;
+  }
+  :global([data-theme="dark"]) [data-kind="conference"] {
+    --kind: #51b9ab;
+    --kind-tint: #0e1a19;
+  }
+  :global([data-theme="dark"]) [data-kind="chapter"] {
+    --kind: #e0aa60;
+    --kind-tint: #1c1610;
+  }
+  :global([data-theme="dark"]) [data-kind="preprint"] {
+    --kind: #b79ae5;
+    --kind-tint: #16131e;
+  }
+  :global([data-theme="dark"]) [data-kind="talk"] {
+    --kind: #e68ea8;
+    --kind-tint: #201319;
+  }
+  :global([data-theme="dark"]) [data-kind="poster"] {
+    --kind: #a8ca6c;
+    --kind-tint: #151b0f;
+  }
 
   .kind-dot {
     width: 8px;
@@ -268,7 +341,9 @@ const isSelf = (name: string) => SELF.includes(name.trim());
     font-weight: 500;
     color: var(--color-text-muted);
     text-decoration: none;
-    transition: border-color var(--transition-fast), background var(--transition-fast),
+    transition:
+      border-color var(--transition-fast),
+      background var(--transition-fast),
       color var(--transition-fast);
   }
 
@@ -284,7 +359,63 @@ const isSelf = (name: string) => SELF.includes(name.trim());
     color: var(--color-text-muted);
   }
 
-  .kind-chip:hover .kind-chip-count { color: var(--kind); }
+  .kind-chip:hover .kind-chip-count {
+    color: var(--kind);
+  }
+
+  /* ---------- Both rows on a phone ----------
+     At phone widths each row comes to a few pixels more than the measure, and
+     the odd item left over drops to a line of its own — which reads as a
+     second, separate group rather than as a wrap. So the type and the padding
+     tighten and the rows stop wrapping altogether. They run to the screen's
+     edges and scroll instead, which means that on the narrowest handsets the
+     last profile or section is still reachable rather than cut off. */
+  @media (max-width: 640px) {
+    .profile-links,
+    .kind-index {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      margin-left: -1.5rem;
+      margin-right: -1.5rem;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+
+    .profile-links::-webkit-scrollbar,
+    .kind-index::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Fixed size: flex would otherwise squash the labels onto two lines
+       inside their own buttons once the row stops wrapping. */
+    .btn.profile-link,
+    .kind-chip {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
+    .btn.profile-link {
+      gap: 0.4rem;
+      padding: 0.36rem 0.62rem;
+      font-size: 0.78rem;
+    }
+
+    .profile-links {
+      gap: 0.4rem;
+    }
+
+    .kind-index {
+      gap: 0.35rem;
+    }
+
+    .kind-chip {
+      gap: 0.35rem;
+      padding: 0.28rem 0.6rem;
+      font-size: 0.76rem;
+    }
+  }
 
   /* ---------- Sections ---------- */
 
@@ -391,7 +522,7 @@ const isSelf = (name: string) => SELF.includes(name.trim());
   }
 
   .entry-list li::before {
-    content: '[' counter(entry) ']';
+    content: "[" counter(entry) "]";
     position: absolute;
     top: 0.15rem;
     left: 0;
@@ -504,7 +635,9 @@ const isSelf = (name: string) => SELF.includes(name.trim());
      titles, authors and venues rather than a wall of abstracts. Desktop has
      the room, so there the text is simply always open and the label hidden. */
 
-  .about-more { display: none; }
+  .about-more {
+    display: none;
+  }
 
   @media (max-width: 640px) {
     .about-toggle:not(:checked) ~ .entry-about {
@@ -525,8 +658,12 @@ const isSelf = (name: string) => SELF.includes(name.trim());
       margin-top: 0.45rem;
     }
 
-    .about-toggle:checked ~ .about-more .about-more-open { display: none; }
-    .about-toggle:not(:checked) ~ .about-more .about-more-close { display: none; }
+    .about-toggle:checked ~ .about-more .about-more-open {
+      display: none;
+    }
+    .about-toggle:not(:checked) ~ .about-more .about-more-close {
+      display: none;
+    }
 
     /* The checkbox is visually hidden but focusable, so the label carries the
        focus ring for keyboard users. */

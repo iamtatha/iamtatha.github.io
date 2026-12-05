@@ -31,3 +31,13 @@
   role: "Software Developer"
   order: 6
   quote: "Very friendly and he also gave me career specific tips on what to do and what not to do.He is just like an elder brother."
+- id: vivek
+  name: "Vivek"
+  role: "Gate Aspirant"
+  order: 7
+  quote: "Tathagata has given me some truly valuable insights on GATE exam preparation. he speaks actual reality and myths of the GATE preparation"
+- id: "Software Engineer"
+  name: "Hishita Gupta"
+  role: "Gate Aspirant"
+  order: 8
+  quote: "The session deeply focused on the exact mindset one needs to cultivate as an AI/ML engineer, along with the types of questions and skills required to master. I gained clear insights into my gaps and shortcomings and received structured feedback with actionable improvement points based on my performance. I especially appreciated the variety of questions asked, which pushed me to think deeper rather than staying at a surface-level understanding. Overall, a highly valuable and well-conducted session."
