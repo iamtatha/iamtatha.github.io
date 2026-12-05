@@ -53,7 +53,7 @@ const LOGOS: Partial<Record<LogoKey, { src: ImageMetadata; alt: string; ink?: bo
       </div>
       <div class="section-body">
         <ul class="timeline">
-          {experience.map((x) => (
+          {experience.map((x, i) => (
             <li>
               {/* The dates lead, as the marker on the spine — this is a record
                   of when, so the when comes first. */}
@@ -83,9 +83,29 @@ const LOGOS: Partial<Record<LogoKey, { src: ImageMetadata; alt: string; ink?: bo
               {x.summary && <p class="exp-summary">{x.summary}</p>}
 
               {x.highlights && x.highlights.length > 0 && (
-                <ul class="exp-points">
-                  {x.highlights.map((point) => <li>{point}</li>)}
-                </ul>
+                <Fragment>
+                  {/* The bullets run paragraph-long, so collapsed an entry shows
+                      only a cut-off lead point, with the toggle inline at the
+                      end of it; the rest appear on "Show more". The script at
+                      the foot of this file does all of that — the button ships
+                      `hidden` and nothing is truncated in the markup, so
+                      without JS (or before it runs) every point renders in
+                      full rather than being lost with no way to open it. */}
+                  <ul class="exp-points" id={`exp-points-${i}`}>
+                    {x.highlights.map((point) => (
+                      <li><p class="point-body">{point}</p></li>
+                    ))}
+                  </ul>
+                  <button
+                    class="point-toggle"
+                    type="button"
+                    hidden
+                    aria-expanded="false"
+                    aria-controls={`exp-points-${i}`}
+                  >
+                    Show more
+                  </button>
+                </Fragment>
               )}
             </li>
           ))}
@@ -469,7 +489,10 @@ const LOGOS: Partial<Record<LogoKey, { src: ImageMetadata; alt: string; ink?: bo
     margin: 0.6rem 0 0;
     padding-left: 1.05rem;
     display: grid;
-    gap: 0.3rem;
+    /* Wider than the one-line bullets this list was built for: each point is
+       now a paragraph, and needs the separation. */
+    gap: 0.7rem;
+    max-width: 42rem;
   }
 
   .exp-points li {
@@ -479,6 +502,34 @@ const LOGOS: Partial<Record<LogoKey, { src: ImageMetadata; alt: string; ink?: bo
 
   .exp-points li::marker {
     color: var(--color-accent);
+  }
+
+  /* `p` carries a bottom margin globally; nothing should sit below a point. */
+  .point-body {
+    margin: 0;
+  }
+
+  /* Inline and part of the running text: the script moves it inside a point's
+     paragraph, so it has to sit on the same line as the words it follows, and
+     read as a link rather than as one of the page's buttons. */
+  .point-toggle {
+    display: inline;
+    margin-left: 0.4ch;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--font-body);
+    /* Inherited, not set: a smaller size inline would knock the baseline of
+       the line it joins. */
+    font-size: inherit;
+    font-weight: 500;
+    color: var(--color-accent);
+    cursor: pointer;
+  }
+
+  .point-toggle:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   /* Shares the row-foot baseline with the institution, so no top margin. */
@@ -667,3 +718,75 @@ const LOGOS: Partial<Record<LogoKey, { src: ImageMetadata; alt: string; ink?: bo
     }
   }
 </style>
+
+<script>
+  // Collapse each role's bullets to a cut-off lead point, with the toggle
+  // inline at the end of it; the rest of the points come in on "Show more".
+  //
+  // Done here rather than in CSS because the toggle has to sit on the same
+  // line as the text it interrupts, which rules out `-webkit-line-clamp` —
+  // that generates its own ellipsis and leaves nothing to sit beside. Trimming
+  // the string in JS instead means nothing is truncated until there is a
+  // working button to undo it: without JS, every point shows in full.
+
+  /** Characters of the lead point left visible when collapsed. */
+  const LIMIT = 170;
+
+  /** Trims to the last word boundary inside LIMIT and tacks on an ellipsis. */
+  const shorten = (text: string) => {
+    if (text.length <= LIMIT) return text;
+    const cut = text.slice(0, LIMIT);
+    const space = cut.lastIndexOf(' ');
+    // Fall back to a hard cut if the slice somehow holds no space at all.
+    const kept = space > 0 ? cut.slice(0, space) : cut;
+    // Drop trailing punctuation so it doesn't read as ",…".
+    return `${kept.replace(/[\s,;:.—-]+$/, '')}…`;
+  };
+
+  for (const list of document.querySelectorAll<HTMLUListElement>('.exp-points')) {
+    const toggle = list.nextElementSibling;
+    if (!(toggle instanceof HTMLButtonElement)) continue;
+
+    const items = Array.from(list.children).filter(
+      (el): el is HTMLLIElement => el instanceof HTMLLIElement
+    );
+    const bodies = items
+      .map((li) => li.querySelector<HTMLParagraphElement>('.point-body'))
+      .filter((body): body is HTMLParagraphElement => body !== null);
+
+    const lead = bodies[0];
+    const last = bodies[bodies.length - 1];
+    if (!lead || !last) continue;
+
+    // The lead point's full text, kept because collapsing rewrites it.
+    const leadText = lead.textContent ?? '';
+
+    // One short point and there is nothing to collapse — leave it be, button
+    // and all, so no control appears that would do nothing.
+    if (items.length < 2 && leadText.length <= LIMIT) continue;
+
+    const render = (open: boolean) => {
+      // Only the lead point is ever trimmed; the others are hidden whole.
+      // Rewriting textContent discards the toggle, so it is re-attached after.
+      lead.textContent = open ? leadText : shorten(leadText);
+      items.forEach((li, k) => {
+        li.hidden = !open && k > 0;
+      });
+
+      toggle.textContent = open ? 'Show less' : 'Show more';
+      toggle.setAttribute('aria-expanded', String(open));
+      // Collapsed, it closes the lead point; open, it follows the last one —
+      // either way it lands at the end of what is on screen.
+      (open ? last : lead).append(toggle);
+    };
+
+    render(false);
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      render(toggle.getAttribute('aria-expanded') !== 'true');
+      // The element moves between paragraphs, so focus has to be put back on
+      // it for keyboard users.
+      toggle.focus();
+    });
+  }
+</script>

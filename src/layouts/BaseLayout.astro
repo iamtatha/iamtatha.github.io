@@ -17,7 +17,14 @@ const { title, description, image } = Astro.props;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {/* The TD monogram, built from src/assets/monogram_transparent.png. The
+        artwork is white on transparent, which would vanish against a light tab
+        bar, so the icon sets it on the dark tile instead — one fixed icon that
+        holds up in either browser theme. The .ico carries 16/32/48 for the
+        bare /favicon.ico that browsers ask for on their own. */}
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/favicon-96.png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <SEO title={title} description={description} image={image} />
     <script is:inline>
       (function () {
