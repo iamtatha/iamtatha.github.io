@@ -1,0 +1,67 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import NoteItem from './NoteItem.astro';
+import { blogComponents } from './components';
+
+/**
+ * The bordered frame the notes feed lives in: an optional header bar, then the
+ * notes as divided rows. Shared by the blog page (the full feed) and the home
+ * page (just the pinned ones), so the two can never drift apart.
+ *
+ * Height and stickiness are deliberately *not* set here — the blog page caps
+ * and pins its copy, the home page lets its short list flow.
+ */
+interface Props {
+  /**
+   * Notes with their rendered bodies. `Content` is an Astro component factory;
+   * typing it precisely gains nothing here since it is only ever rendered.
+   */
+  notes: Array<{ note: CollectionEntry<'notes'>; Content: any }>;
+  /** Shows the "N notes" bar above the list. */
+  showCount?: boolean;
+  class?: string;
+}
+
+const { notes, showCount = false, class: className } = Astro.props;
+---
+<div class:list={['notes-panel', className]}>
+  {showCount && (
+    <div class="notes-bar">
+      <span class="notes-count">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>
+    </div>
+  )}
+
+  <div class="notes-items">
+    {notes.map(({ note, Content }) => (
+      <NoteItem note={note}>
+        <Content components={blogComponents} />
+      </NoteItem>
+    ))}
+  </div>
+</div>
+
+<style>
+  .notes-panel {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    overflow: hidden;
+  }
+
+  .notes-bar {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.78rem;
+  }
+
+  .notes-count {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  /* Rows are divided, not joined — each note stands on its own. */
+  .notes-items > :global(* + *) {
+    border-top: 1px solid var(--color-border);
+  }
+</style>

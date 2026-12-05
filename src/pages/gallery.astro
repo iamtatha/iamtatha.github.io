@@ -1,0 +1,969 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+/* --- the professional mosaic --- */
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** `2024-08` → `August 2024`, or `Aug 2024` in the `short` form. */
+function monthLabel(date: string | undefined, form: 'long' | 'short' = 'long') {
+  if (!date) return '';
+  const [year, month] = date.split('-');
+  const name = MONTHS[Number(month) - 1] ?? '';
+  return `${form === 'short' ? name.slice(0, 3) : name} ${year}`;
+}
+
+/**
+ * Newest first. `YYYY-MM` strings compare chronologically on their own, so
+ * the dates need no parsing. Undated photos go to the back rather than being
+ * treated as very old, and `order` only breaks ties — between two photos from
+ * the same month, or between two that have no date at all.
+ */
+const photos = (await getCollection('gallery')).sort((a, b) => {
+  const { date: da, order: oa } = a.data;
+  const { date: db, order: ob } = b.data;
+  if (da && db) return db.localeCompare(da) || oa - ob;
+  if (da) return -1;
+  if (db) return 1;
+  return oa - ob;
+});
+
+/**
+ * Every tile is one column wide, so one width pair covers them all. The widest
+ * a column ever gets is the three-column tablet layout at about 340px, which
+ * is what the image service is asked for, plus twice that for retina.
+ */
+const TILE_WIDTH = 340;
+const TILE_SIZES = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 268px';
+
+/** `other` is the catch-all, so it is labelled for what it is rather than by name. */
+const CATEGORIES = [
+  { key: 'all', label: 'All' },
+  { key: 'iit', label: 'IIT Bombay' },
+  { key: 'research', label: 'Research' },
+  { key: 'honours', label: 'Honours' },
+  { key: 'other', label: 'Elsewhere' },
+].filter((c) => c.key === 'all' || photos.some((p) => p.data.category === c.key));
+
+/* --- the travel dispatches --- */
+
+const dispatches = (await getCollection('travel')).sort((a, b) => a.data.order - b.data.order);
+
+/**
+ * Falls back to an airport-code-ish abbreviation, so `stamp` is optional in
+ * the data: the first three letters of the first real word of the place name.
+ * Stringing the initials together instead reads fine for "Spiti Valley" and
+ * badly for plenty of other names, so this takes the duller, safer route.
+ */
+function stampFor(place: string, stamp?: string) {
+  if (stamp) return stamp;
+  const word = place.split(/[^A-Za-z]+/).find((w) => w.length > 2);
+  return (word ?? place).slice(0, 3).toUpperCase() || 'TRIP';
+}
+
+/**
+ * A clip is either a file under `public/` or a share link. Only the second
+ * kind needs an iframe, and the embed URL is derived the same way the blog's
+ * <Video> component does it.
+ */
+function clipKind(clip?: string): 'none' | 'file' | 'embed' {
+  if (!clip) return 'none';
+  return clip.startsWith('/') ? 'file' : 'embed';
+}
+
+function toEmbedUrl(raw: string): string {
+  const youtube = raw.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/);
+  if (youtube) return `https://www.youtube-nocookie.com/embed/${youtube[1]}`;
+
+  const vimeo = raw.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`;
+
+  return raw;
+}
+
+/* --- what the lightbox needs, per group --- */
+
+const media = {
+  work: photos.map((p) => ({
+    src: p.data.image.src,
+    title: p.data.caption,
+    note: [monthLabel(p.data.date), p.data.note].filter(Boolean).join(' · '),
+    kind: 'image' as const,
+    clip: '',
+  })),
+  travel: dispatches.map((p) => ({
+    src: p.data.image.src,
+    title: p.data.place,
+    note: [p.data.region, p.data.date].filter(Boolean).join(' · '),
+    kind: clipKind(p.data.clip),
+    clip: p.data.clip ? (clipKind(p.data.clip) === 'embed' ? toEmbedUrl(p.data.clip) : p.data.clip) : '',
+  })),
+};
+---
+<BaseLayout
+  title="Gallery"
+  description="Dispatches from the road, and a dated record of the work — IIT Bombay, research labs, and a few honours."
+>
+  <section class="page-head">
+    <div class="container">
+      <h1>Gallery</h1>
+      <p class="page-lede">
+        Two galleries, kept apart on purpose. First the dispatches — the part of my life that
+        happens away from a desk, written up from the road. Then the record of the work:
+        convocations, conferences, labs, and the odd award, newest first.
+      </p>
+      <nav class="jump" aria-label="Sections on this page">
+        <a class="btn btn-quiet" href="#dispatches">Dispatches</a>
+        <a class="btn btn-quiet" href="#the-record">The record</a>
+      </nav>
+    </div>
+  </section>
+
+  {dispatches.length > 0 && (
+    <section class="section dispatches-section" id="dispatches">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 class="section-label">Dispatches</h2>
+            <p class="section-note">
+              Places I have been, written up the way you would on the back of a card. The ones with
+              a play badge are clips.
+            </p>
+          </div>
+        </div>
+
+        <div class="dispatches">
+          {dispatches.map((card, index) => {
+            const { place, region, date, note, image, clip, stamp } = card.data;
+            const hasClip = clipKind(clip) !== 'none';
+
+            return (
+              <article class="dispatch">
+                <button
+                  class="dispatch-face"
+                  type="button"
+                  data-group="travel"
+                  data-index={index}
+                  aria-label={hasClip ? `Play clip: ${place}` : `Open photo: ${place}`}
+                >
+                  <Image
+                    src={image}
+                    alt={place}
+                    widths={[420, 840]}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 420px"
+                    loading="lazy"
+                  />
+                  {hasClip && (
+                    <span class="dispatch-play" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    </span>
+                  )}
+                </button>
+
+                <div class="dispatch-back">
+                  <div class="dispatch-top">
+                    {note && <p class="dispatch-note">{note}</p>}
+                    <span class="dispatch-stamp" aria-hidden="true">{stampFor(place, stamp)}</span>
+                  </div>
+
+                  <div class="dispatch-meta">
+                    <span class="dispatch-place">
+                      {place}
+                      {region && <span class="dispatch-region">{region}</span>}
+                    </span>
+                    {date && <span class="dispatch-date">{date}</span>}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="section" id="the-record">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2 class="section-label">The record</h2>
+          <p class="section-note">
+            {photos.length} photographs from IIT Bombay, the research years, and a few honours —
+            newest first.
+          </p>
+        </div>
+
+        {CATEGORIES.length > 2 && (
+          <div class="filter-group">
+            <span class="filter-heading">Filter</span>
+            <div class="filter-options" data-filter>
+              {CATEGORIES.map((c, i) => (
+                <button type="button" data-value={c.key} aria-pressed={i === 0 ? 'true' : 'false'}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div class="mosaic">
+        {photos.map((photo, index) => {
+          const { caption, note, category, image, date } = photo.data;
+          const when = monthLabel(date, 'short');
+
+          return (
+            <button
+              class="tile"
+              type="button"
+              data-category={category}
+              data-group="work"
+              data-index={index}
+              aria-label={`Open photo: ${caption}`}
+            >
+              <Image
+                src={image}
+                alt={caption}
+                widths={[TILE_WIDTH, TILE_WIDTH * 2]}
+                sizes={TILE_SIZES}
+                loading={index < 6 ? 'eager' : 'lazy'}
+              />
+              <span class="tile-overlay">
+                <span class="tile-title">{caption}</span>
+                {(when || note) && (
+                  <span class="tile-sub">
+                    {when && <span class="tile-date">{when}</span>}
+                    {/* The separator lives with the note so it goes away too
+                        when the note is hidden on a narrow screen. */}
+                    {note && <span class="tile-note">{when ? ` · ${note}` : note}</span>}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <p class="mosaic-empty" id="mosaic-empty" hidden>No photos in that category.</p>
+    </div>
+  </section>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+    <button class="lightbox-close" type="button" aria-label="Close">&times;</button>
+    <button class="lightbox-prev" type="button" aria-label="Previous">&#8249;</button>
+    <button class="lightbox-next" type="button" aria-label="Next">&#8250;</button>
+
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" src="" alt="" />
+      <video id="lightbox-video" controls playsinline hidden></video>
+      <iframe
+        id="lightbox-embed"
+        title="Travel clip"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowfullscreen
+        hidden></iframe>
+      <figcaption>
+        <strong id="lightbox-title"></strong>
+        <span id="lightbox-note"></span>
+      </figcaption>
+    </figure>
+  </div>
+</BaseLayout>
+
+<script define:vars={{ media }}>
+  const lightbox = document.getElementById('lightbox');
+  const img = document.getElementById('lightbox-img');
+  const video = document.getElementById('lightbox-video');
+  const embed = document.getElementById('lightbox-embed');
+  const titleEl = document.getElementById('lightbox-title');
+  const noteEl = document.getElementById('lightbox-note');
+
+  /* --- filtering the mosaic --- */
+
+  const tiles = [...document.querySelectorAll('.mosaic .tile')];
+  const empty = document.getElementById('mosaic-empty');
+  let activeCategory = 'all';
+
+  function applyFilter() {
+    let shown = 0;
+
+    for (const tile of tiles) {
+      const matches = activeCategory === 'all' || tile.dataset.category === activeCategory;
+      tile.hidden = !matches;
+      if (matches) shown += 1;
+    }
+
+    if (empty) empty.hidden = shown > 0;
+  }
+
+  document.querySelector('[data-filter]')?.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+
+    activeCategory = button.dataset.value || 'all';
+    button.parentElement
+      .querySelectorAll('button')
+      .forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+    applyFilter();
+  });
+
+  /* --- the lightbox --- */
+
+  // Arrows walk whatever is on screen, so stepping through a filtered mosaic
+  // never lands on a photo the filter has hidden.
+  let group = 'work';
+  let order = [];
+  let cursor = 0;
+  let lastFocused = null;
+
+  function visibleIndices(name) {
+    if (name !== 'work') return media[name].map((_, i) => i);
+    return tiles.map((tile, i) => (tile.hidden ? -1 : i)).filter((i) => i >= 0);
+  }
+
+  function render() {
+    const item = media[group][order[cursor]];
+    if (!item) return;
+
+    // Reset all three players first; only one is ever shown, and a video left
+    // playing behind a hidden element would keep its audio going.
+    video.pause();
+    video.removeAttribute('src');
+    embed.removeAttribute('src');
+    img.hidden = true;
+    video.hidden = true;
+    embed.hidden = true;
+
+    if (item.kind === 'file') {
+      video.src = item.clip;
+      video.poster = item.src;
+      video.hidden = false;
+    } else if (item.kind === 'embed') {
+      embed.src = item.clip;
+      embed.hidden = false;
+    } else {
+      img.src = item.src;
+      img.alt = item.title;
+      img.hidden = false;
+    }
+
+    titleEl.textContent = item.title;
+    noteEl.textContent = item.note;
+  }
+
+  function step(delta) {
+    if (!order.length) return;
+    cursor = (cursor + delta + order.length) % order.length;
+    render();
+  }
+
+  function open(name, index) {
+    group = name;
+    order = visibleIndices(name);
+    cursor = Math.max(0, order.indexOf(index));
+    lastFocused = document.activeElement;
+    render();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    lightbox.querySelector('.lightbox-close')?.focus();
+  }
+
+  function close() {
+    video.pause();
+    video.removeAttribute('src');
+    embed.removeAttribute('src');
+    lightbox.hidden = true;
+    document.body.style.overflow = '';
+    lastFocused?.focus();
+  }
+
+  document.querySelectorAll('[data-group][data-index]').forEach((el) => {
+    el.addEventListener('click', () => open(el.dataset.group, Number(el.dataset.index)));
+  });
+
+  lightbox?.querySelector('.lightbox-close')?.addEventListener('click', close);
+  lightbox?.querySelector('.lightbox-prev')?.addEventListener('click', () => step(-1));
+  lightbox?.querySelector('.lightbox-next')?.addEventListener('click', () => step(1));
+
+  lightbox?.addEventListener('click', (event) => {
+    if (event.target === lightbox || event.target.classList.contains('lightbox-figure')) close();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (lightbox?.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === 'ArrowLeft') step(-1);
+    if (event.key === 'ArrowRight') step(1);
+  });
+</script>
+
+<style>
+  /* --- page head, matching the other section pages --- */
+
+  .page-head {
+    padding: clamp(3rem, 6vw, 4.5rem) 0 clamp(2rem, 4vw, 3rem);
+  }
+
+  .page-head h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(2.2rem, 5vw, 3.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .page-lede {
+    max-width: 40rem;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .section {
+    padding: 0 0 clamp(3rem, 5vw, 4.5rem);
+  }
+
+  .section > .container {
+    padding-top: clamp(2.5rem, 4vw, 3.5rem);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .section-label {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text-muted);
+  }
+
+  .section-note {
+    margin: 0.4rem 0 0;
+    max-width: 34rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  /* --- filters, borrowed from the blog page so the two pages agree --- */
+
+  .filter-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+  }
+
+  .filter-heading {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .filter-options button {
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: border-color var(--transition-fast), color var(--transition-fast),
+      background var(--transition-fast);
+  }
+
+  .filter-options button:hover {
+    border-color: var(--color-accent-border);
+    color: var(--color-accent);
+  }
+
+  .filter-options button[aria-pressed='true'] {
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  /* --- the mosaic ---
+     CSS columns rather than a row grid. Each photo keeps its own aspect ratio
+     and the columns pack whatever height comes next, so the stagger is the
+     photographs' own and there is no footprint maths to keep in step. The
+     reason it is columns and not grid: a grid of fixed row spans cannot avoid
+     dead cells once it narrows to two columns or a filter removes tiles,
+     because neighbours of different heights leave a stub of empty row. Column
+     flow has no rows to leave empty. */
+
+  .mosaic {
+    columns: 4;
+    column-gap: 0.7rem;
+  }
+
+  .tile {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--color-bg-elevated);
+    cursor: pointer;
+    line-height: 0;
+    /* Without this a tall photo is sliced across a column boundary. */
+    break-inside: avoid;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .tile:hover {
+    border-color: var(--color-accent);
+    box-shadow: 0 6px 20px var(--color-shadow);
+  }
+
+  .tile:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* `height: auto` lets each photo keep its own ratio — and <Image> writes a
+     pixel height onto the tag, which would otherwise win and square it off. */
+  .tile img {
+    width: 100%;
+    height: auto;
+    transition: transform 400ms ease;
+  }
+
+  .tile:hover img,
+  .tile:focus-visible img {
+    transform: scale(1.04);
+  }
+
+  /* The caption rides in on a scrim rather than sitting on the photo, so a
+     busy image never fights the text. */
+  .tile-overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 1.6rem 0.65rem 0.55rem;
+    text-align: left;
+    line-height: 1.3;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.45) 45%, transparent);
+    opacity: 0;
+    transform: translateY(0.5rem);
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .tile:hover .tile-overlay,
+  .tile:focus-visible .tile-overlay {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .tile-title {
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 0.82rem;
+    color: #fff;
+  }
+
+  /* Date and note share one line, so the clamp belongs to the line and not to
+     either span — a `display` on the note itself would break it onto its own
+     row and undo the pairing. */
+  .tile-sub {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.78);
+    /* Panoramas come out shallow in a narrow column; two lines is all that fits. */
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .tile-date {
+    color: rgba(255, 255, 255, 0.92);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .mosaic-empty {
+    margin: 1.5rem 0 0;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  /* --- travel dispatches ---
+     Pinned-up rather than filed: each card is tilted a little and sits at its
+     own height, and the tilt lifts away on hover. */
+
+  .dispatches-section > .container {
+    padding-bottom: 1rem;
+  }
+
+  .dispatches {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.25rem 2rem;
+    padding-top: 0.5rem;
+  }
+
+  .dispatch {
+    --tilt: -1.1deg;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    border-radius: 3px;
+    padding: 0.55rem 0.55rem 0;
+    box-shadow: 0 6px 18px var(--color-shadow);
+    transform: rotate(var(--tilt));
+    transition: transform 220ms ease, box-shadow 220ms ease;
+  }
+
+  .dispatch:nth-child(3n + 2) { --tilt: 1.4deg; margin-top: 1.75rem; }
+  .dispatch:nth-child(3n) { --tilt: -0.5deg; margin-top: 0.75rem; }
+  .dispatch:nth-child(6n + 4) { --tilt: 0.9deg; }
+
+  .dispatch:hover,
+  .dispatch:focus-within {
+    transform: rotate(0deg) translateY(-4px);
+    box-shadow: 0 14px 30px var(--color-shadow);
+  }
+
+  .dispatch-face {
+    position: relative;
+    display: block;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 2px;
+    overflow: hidden;
+    background: none;
+    cursor: pointer;
+    line-height: 0;
+  }
+
+  /* `height: auto` is load-bearing: <Image> writes the real pixel height onto
+     the tag, and that presentational hint would otherwise outrank
+     `aspect-ratio` and stretch the card to the full height of the photo. */
+  .dispatch-face img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 7 / 5;
+    object-fit: cover;
+  }
+
+  .dispatch-face:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .dispatch-play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.18);
+    transition: background var(--transition-fast);
+  }
+
+  /* The badge is the icon's own padding box. `box-sizing: border-box` is set
+     globally, so the width has to leave room for the padding — size it by
+     padding alone and the glyph is squeezed to nothing. */
+  .dispatch-play svg {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0.7rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+
+  .dispatch-face:hover .dispatch-play {
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  .dispatch-back {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.85rem 0.35rem 0.9rem;
+  }
+
+  .dispatch-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  /* Fraunces at 300 italic is the closest thing in the stack to a hand, which
+     is what a message on the back of a card wants to look like. */
+  .dispatch-note {
+    flex: 1;
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-style: italic;
+    font-size: 0.93rem;
+    line-height: 1.5;
+    color: var(--color-text);
+  }
+
+  .dispatch-stamp {
+    flex-shrink: 0;
+    width: 2.6rem;
+    height: 3rem;
+    display: grid;
+    place-items: center;
+    border: 1px dashed var(--color-border);
+    border-radius: 2px;
+    background: var(--color-bg);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+    transform: rotate(3deg);
+  }
+
+  .dispatch-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .dispatch-place {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.86rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--color-text);
+  }
+
+  .dispatch-region {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+
+  .dispatch-date {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+  }
+
+  /* --- lightbox --- */
+
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .lightbox-figure {
+    margin: 0;
+    max-width: min(92vw, 1000px);
+    width: 100%;
+  }
+
+  .lightbox-figure img,
+  .lightbox-figure video {
+    max-width: 100%;
+    max-height: 78vh;
+    margin: 0 auto;
+    display: block;
+    border-radius: var(--radius);
+  }
+
+  .lightbox-figure iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 78vh;
+    display: block;
+    border: 0;
+    border-radius: var(--radius);
+  }
+
+  .lightbox-figure figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-top: 0.85rem;
+    text-align: center;
+    color: #ece7dd;
+    font-size: 0.88rem;
+  }
+
+  #lightbox-title {
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1rem;
+  }
+
+  #lightbox-note {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.82rem;
+  }
+
+  .lightbox-close,
+  .lightbox-prev,
+  .lightbox-next {
+    position: absolute;
+    border: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    cursor: pointer;
+    border-radius: 999px;
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.5rem;
+    line-height: 1;
+    transition: background var(--transition-fast);
+  }
+
+  .lightbox-close:hover,
+  .lightbox-prev:hover,
+  .lightbox-next:hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
+
+  .lightbox-close { top: 1.5rem; right: 1.5rem; }
+  .lightbox-prev { left: 1.5rem; top: 50%; transform: translateY(-50%); }
+  .lightbox-next { right: 1.5rem; top: 50%; transform: translateY(-50%); }
+
+  /* --- narrower screens ---
+     The footprints are remapped rather than flattened, so the mosaic stays
+     asymmetric all the way down to a phone. */
+
+  @media (max-width: 1024px) {
+    .mosaic {
+      columns: 3;
+    }
+
+    .dispatches {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2rem 1.5rem;
+    }
+
+    .dispatch:nth-child(3n + 2),
+    .dispatch:nth-child(3n) { margin-top: 0; }
+    .dispatch:nth-child(2n) { --tilt: 1.2deg; margin-top: 1.5rem; }
+  }
+
+  @media (max-width: 640px) {
+    .page-head { padding: 2.25rem 0 1.75rem; }
+
+    .section > .container { padding-top: 2.25rem; }
+
+    .section-head {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .mosaic {
+      columns: 2;
+      column-gap: 0.5rem;
+    }
+
+    .tile {
+      margin-bottom: 0.5rem;
+    }
+
+    /* Nothing hovers on a touch screen, so the captions simply stay put. */
+    .tile-overlay {
+      opacity: 1;
+      transform: none;
+      padding: 1.4rem 0.5rem 0.45rem;
+    }
+
+    .tile-title {
+      font-size: 0.72rem;
+      /* A long caption would otherwise bury a shallow photo. */
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .tile-note { display: none; }
+
+    .dispatches {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.75rem;
+    }
+
+    .dispatch,
+    .dispatch:nth-child(2n) {
+      --tilt: 0deg;
+      margin-top: 0;
+    }
+
+    .lightbox { padding: 1rem; }
+    .lightbox-close { top: 0.75rem; right: 0.75rem; }
+    .lightbox-prev { left: 0.5rem; }
+    .lightbox-next { right: 0.5rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile img,
+    .tile-overlay,
+    .dispatch {
+      transition: none;
+    }
+
+    .tile:hover img,
+    .tile:focus-visible img {
+      transform: none;
+    }
+
+    .dispatch:hover,
+    .dispatch:focus-within {
+      transform: rotate(var(--tilt));
+    }
+  }
+</style>

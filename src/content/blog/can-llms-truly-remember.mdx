@@ -1,0 +1,152 @@
+---
+title: 'Can LLMs Truly Remember? Or Just Mirror Us?'
+description: "LLMs look like they remember. They recall jokes, facts, even your phrasing. But under the hood? It's a sliding glass window, not a diary."
+date: 2025-09-06
+tags: ['AI & ML']
+# Carried over from the old site. Delete this line to use the automatic
+# word-count estimate instead (which comes out at 4 minutes).
+readTime: 5
+---
+
+I asked a friend once: “If I told an LLM a secret today, would it remember me
+tomorrow?” She laughed and said, “Only if you put the secret inside its glass
+window.” That joke stuck — because it’s basically true.
+
+This post tells that small truth as a short story: of mirrors, goldfish,
+diaries, and the math that makes them tick.
+
+## Scene 1 — The Uncanny Mirror
+
+You sit across a café table from a smart speaker. It answers like a person: it
+references your joke from last week, finishes your sentence, even gets your
+sarcasm. You feel seen. But the mirror is only reflecting patterns it learned,
+not holding a life that touches yours. It’s convincing, uncanny — like a mirror
+that smiles back when you blink.
+
+LLMs simulate memory. They don’t replay an experience; they reconstruct
+language patterns that best match the prompt. That reconstruction is why they
+can feel human — but it’s not continuity.
+
+![A cartoon goldfish labelled short-term memory beside a cartoon elephant labelled long-term memory](/blog/llm-memory/goldfish-elephant.jpg)
+
+When people say “LLMs remember,” our instinct is to picture a filing cabinet:
+open a drawer, pull out the fact. But LLMs don’t keep drawers — they hold a
+curved semantic mirror. They reflect patterns from training data into fluent
+replies, not replay lived experience.
+
+Think of it like this: humans chunk, compress, and choose what to recall. LLMs
+compute weighted mixtures of tokens inside a sliding window. The result often
+looks like remembering — but it’s an echo, not an autobiographical memory.
+
+## Scene 2 - Why the Mirror Behaves that Way (Simple Math and Sliding Window)
+
+Imagine the model has a sliding glass pane over the conversation: whatever’s
+inside the pane it can “attend to”; everything outside is invisible.
+
+The transformer’s attention weight between tokens $i$ and $j$ is:
+
+$$
+w_{ij} = \text{exp}(q_ik_j)/\sum_{k=1}^{n} \text{exp}(q_ik_j)
+$$
+
+That gives us powerful short-term recall. But computing attention for all pairs
+costs roughly
+
+$$
+\text{compute} \in O(n^2d)
+$$
+
+where $n$ is tokens in the window and $d$ is hidden dimension. Bigger window →
+more power → more cost. So the glass can be widened, but not infinitely.
+
+Practical consequence: stuff the model with a 100-page document and it can
+summarize it — until the pane slides and that doc is gone. The model didn’t
+file it away in a lifelong cabinet; it read it while it could see it.
+
+<Box type="question" title="Quick Question for You?">
+Imagine you’re chatting with an LLM. You give it this sequence inside a context
+window:
+
+A = 5, B = 10, A + B = ?
+
+It answers: 15. Now scroll the window forward so the “A = 5” part slides out.
+You ask again:
+
+A + B = ?
+
+What happens?
+
+Human: still 15 (we remember). But what about LLMs?
+</Box>
+
+## Scene 3 — Memorization vs Reasoning (A Tiny Experiment)
+
+Suppose you train a model on 10,000 puzzle-answers. It learns to output correct
+answers for those exact puzzles — perhaps by memorizing. Researchers measure
+this behavior with a simple intuition:
+
+$$
+\text{LiMem} = \text{Accuracy} * (1 - \text{ConsistencyRatio})
+$$
+
+If a model aces the original examples but fails when each example is only
+slightly perturbed, LiMem is high → a red flag for memorization. If the model
+is robust to small perturbations, it’s probably learned some underlying rule
+(reasoning), not just rote answers.
+
+So models can both memorize and reason — but memorization often helps them
+learn to reason, like training wheels. It’s messy: sometimes they overfit to
+surface forms.
+
+<Box type="question" title="Another Question for You?">
+On an island:
+
+Knights always tell the truth.
+
+Knaves always lie.
+
+You meet two people:
+
+Alex says: “Blair is a Knave.”
+
+Blair says: “Alex and I are both Knights.”
+
+Who’s who? Take 30 seconds to solve.
+(Answer: Alex is a Knight, Blair is a Knave.)
+
+Now imagine an LLM trained on 10,000 such puzzles. Will it be able to answer?
+</Box>
+
+## Scene 4 — Diaries, Librarians, and Patchy Memory
+
+If a human has to remember something important, they write a note or keep a
+diary. For LLMs, we have two practical tricks:
+
+- **Retrieval (RAG)** — hook the model to an external searchable diary. When
+  asked, it looks up the fact and quotes it. Good when retrieval works; brittle
+  when it doesn’t.
+- **Continued training / memory-conditioning** — teach the model new facts by
+  showing them the old context plus the update, so it can associate the two.
+  This helps the model surface the right facts later, but still doesn’t
+  guarantee consistent reasoning across all contexts.
+
+In other words: if you want true long-term memory, you need both a diary and a
+librarian — storage plus a system that knows when to consult it.
+
+## Conclusion
+
+In short to summarise, LLMs mirror patterns but they do not really store lived
+episodes like humans. And the way we build it (through context windows) really
+serve a great purpose as short term memories but again the issue of cost and
+dilution limit them. And to be honest Memorization is not reasoning. It's
+differentiating between two students who just mug things up and the one who
+actually thinks. But memorization often scaffolds reasoning.
+
+Reach out to me about reviews through my email:
+[tathagata2403@gmail.com](mailto:tathagata2403@gmail.com).
+
+<Box type="reading" title="Further Reading">
+- [Xie, Y., Xu, Z., Zhang, W., Ma, Z., Liu, S., Yu, Z., Liu, H., & Chen, B. (2024). On Memorization of Large Language Models in Logical Reasoning. arXiv:2410.23123.](https://arxiv.org/abs/2410.23123)
+- [Li, J., & Goyal, N. (2025). Memorization vs. Reasoning: Updating LLMs with New Knowledge. arXiv:2504.12523.](https://arxiv.org/abs/2504.12523)
+- [Kambhampati, S. (2024). Through the Uncanny Mirror: Do LLMs Remember Like the Human Mind? Towards Data Science.](https://towardsdatascience.com/through-the-uncanny-mirror-do-llms-remember-like-the-human-mind-cc9c63677610)
+</Box>

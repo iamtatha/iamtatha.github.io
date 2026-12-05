@@ -1,0 +1,382 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProjectLinks from '../../components/ProjectLinks.astro';
+
+const all = await getCollection('projects');
+
+const byOrder = [...all].sort((a, b) => a.data.order - b.data.order);
+
+/**
+ * `columns` is fixed rather than auto-filled, because the entries are divided
+ * by rules rather than framed: a known column count is what lets the column
+ * rule be drawn on the right-hand entries only, and what keeps the horizontal
+ * rules lining up across a row.
+ */
+const groups = [
+  {
+    key: 'research',
+    label: 'Research & development',
+    note: 'Work done under supervision at IIT Bombay.',
+    columns: 1,
+  },
+  {
+    key: 'coursework',
+    label: 'Coursework',
+    note: 'Graduate coursework at IIT Bombay, newest first.',
+    columns: 2,
+  },
+  {
+    key: 'earlier',
+    label: 'Earlier work',
+    note: 'Self-directed projects from before my M.Tech.',
+    columns: 2,
+  },
+]
+  .map((g) => {
+    /**
+     * Which column each entry lands in, worked out here rather than with
+     * `nth-child` in CSS: a featured entry takes a whole row, which would
+     * otherwise throw the odd/even alternation out for everything after it.
+     */
+    let col = 0;
+    const entries = byOrder
+      .filter((p) => p.data.group === g.key)
+      .map((p) => {
+        const full = p.data.featured && g.columns > 1;
+        if (full) {
+          col = 0;
+          return { p, col: 0, full: true };
+        }
+        const at = col;
+        col = (col + 1) % g.columns;
+        return { p, col: at, full: false };
+      });
+    return { ...g, entries };
+  })
+  .filter((g) => g.entries.length > 0);
+
+/**
+ * Course codes carry ", IIT Bombay" and advisors carry their institution —
+ * both of which the block's note above already establishes, so only the code
+ * or the name is shown.
+ */
+const attribution = (p: (typeof byOrder)[number]) =>
+  (p.data.advisor ?? p.data.course)?.split(',')[0];
+---
+<BaseLayout
+  title="Projects"
+  description="Research, graduate coursework, and earlier self-directed projects by Tathagata Dey."
+>
+  <section class="page-head">
+    <div class="container">
+      <h1>Projects</h1>
+      <p class="page-lede">
+        Research carried out at IIT Bombay, the graduate coursework around it, and the
+        self-directed projects that came before.
+      </p>
+    </div>
+  </section>
+
+  {groups.map((group) => (
+    <section class="section">
+      <div class="container section-grid">
+        <div class="section-head">
+          <h2 class="section-label">{group.label}</h2>
+          <p class="section-note">{group.note}</p>
+        </div>
+
+        <div class="section-body">
+          <ul
+            class={`entry-grid${group.columns === 1 ? ' entry-grid-lead' : ''}`}
+            style={`--columns: ${group.columns};`}
+          >
+            {group.entries.map(({ p, col, full }) => (
+              <li
+                class="entry"
+                data-col={col === 1 ? '2' : undefined}
+                data-full={full ? '' : undefined}
+              >
+                <div class="entry-meta">
+                  <p class="entry-when">{p.data.period}</p>
+                  {attribution(p) && <p class="entry-attr">{attribution(p)}</p>}
+                  {p.data.featured && <p class="entry-flag">Selected</p>}
+                </div>
+
+                <div class="entry-main">
+                  <h3 class="entry-title">{p.data.title}</h3>
+                  <p class="entry-description">{p.data.description}</p>
+
+                  <div class="entry-foot">
+                    {p.data.tags.length > 0 && (
+                      <ul class="entry-tags">
+                        {p.data.tags.map((tag) => <li>{tag}</li>)}
+                      </ul>
+                    )}
+                    <ProjectLinks links={p.data.links} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  ))}
+</BaseLayout>
+
+<style>
+  .page-head {
+    padding: clamp(3rem, 6vw, 4.5rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  }
+
+  .page-head h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(2.2rem, 5vw, 3.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .page-lede {
+    max-width: 34rem;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  .section {
+    padding: 0 0 clamp(3rem, 5vw, 4.5rem);
+  }
+
+  .section > .container {
+    padding-top: clamp(3rem, 5vw, 4.5rem);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .section-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: 1.5rem 4rem;
+    align-items: start;
+  }
+
+  .section-label {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text-muted);
+    line-height: 1.9;
+  }
+
+  .section-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  .section-body {
+    max-width: 50rem;
+  }
+
+  /* ---------- Entries ----------
+     Three registers for three kinds of thing, so no page is mistaken for
+     another: research is a numbered reference list, roles are a timeline, and
+     this page is a ruled catalogue — entries divided by hairlines and set in
+     columns, with no panel, fill, or shadow anywhere. The rules do the work the
+     frames used to, which is what lets the titles and the white space around
+     them carry the page instead of a grid of boxes. */
+  .entry-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    /* No column gap: the gutter is made of the entries' own padding, with the
+       rule between them drawn on the right-hand column's left edge. */
+    column-gap: 0;
+  }
+
+  .entry {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 0 1.75rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* The right-hand column carries the vertical rule and the gutter. */
+  .entry[data-col='2'] {
+    padding-left: 2.75rem;
+    border-left: 1px solid var(--color-border);
+  }
+
+  .entry-grid:not(.entry-grid-lead) .entry:not([data-col='2']):not([data-full]) {
+    padding-right: 2.75rem;
+  }
+
+  /* A featured project takes the full width of its block, so it keeps neither
+     the gutter nor the column rule. */
+  .entry[data-full] {
+    grid-column: 1 / -1;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* ---------- Metadata ----------
+     Dates first, in small letterspaced caps, with the course code or advisor
+     set under them — the facts stay a quiet label above the work rather than
+     competing with the title. */
+  .entry-meta {
+    margin: 0 0 0.55rem;
+  }
+
+  .entry-when {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text);
+  }
+
+  .entry-attr {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+  }
+
+  .entry-flag {
+    margin: 0.35rem 0 0;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--color-accent);
+  }
+
+  .entry-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .entry-title {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+    line-height: 1.3;
+  }
+
+  .entry-description {
+    margin: 0;
+    max-width: 34rem;
+    color: var(--color-text-muted);
+    font-size: 0.94rem;
+  }
+
+  /* Tags and links sit on the entry's bottom edge, so across a row of entries
+     of different lengths they still line up with each other. */
+  .entry-foot {
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  /* Tools as a quiet run of text divided by middots. On an unframed page a row
+     of filled chips would be the heaviest thing on it. */
+  .entry-tags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  .entry-tags li + li::before {
+    content: '·';
+    margin-right: 0.5rem;
+    /* The hairline grey the rules are drawn in is too faint for a glyph this
+       small to register, so the divider is the muted ink held back instead. */
+    color: var(--color-text-muted);
+    opacity: 0.5;
+  }
+
+  /* ---------- Lead entries ----------
+     The supervised research is the lead work on this page, so each takes a row
+     to itself with its dates in a left-hand column — the same parts in a wider
+     measure, which is what marks it as the opening block without a second
+     colour or a heavier rule. */
+  @media (min-width: 761px) {
+    .entry-grid-lead .entry {
+      flex-direction: row;
+      gap: 2.5rem;
+      padding: 1.75rem 0 2rem;
+    }
+
+    .entry-grid-lead .entry-meta {
+      flex: 0 0 11rem;
+      margin: 0;
+      padding-top: 0.2rem;
+    }
+
+    .entry-grid-lead .entry-title {
+      font-size: 1.25rem;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .section-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  /* One column: two entries side by side leave each too narrow for a title to
+     fit on fewer than four lines. */
+  @media (max-width: 760px) {
+    .entry-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .entry[data-col='2'] {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .entry-grid:not(.entry-grid-lead) .entry:not([data-col='2']):not([data-full]) {
+      padding-right: 0;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .section {
+      padding-bottom: 2.5rem;
+    }
+
+    .section > .container {
+      padding-top: 2.5rem;
+    }
+
+    .section-grid {
+      gap: 0.7rem;
+    }
+
+    .page-head {
+      padding: 2.25rem 0 2rem;
+    }
+
+    .entry {
+      padding: 1.25rem 0 1.5rem;
+    }
+
+    .entry-description {
+      font-size: 0.92rem;
+    }
+  }
+</style>

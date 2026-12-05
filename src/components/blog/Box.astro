@@ -1,0 +1,134 @@
+---
+/**
+ * A callout box — the blog's workhorse for key insights, questions to the
+ * reader, asides, and further-reading lists.
+ *
+ *   <Box title="Key Insight">Attention kept the context alive.</Box>
+ *   <Box type="question" title="Quick question for you">...</Box>
+ *   <Box type="reading" title="Further reading">- [Paper](...)</Box>
+ *
+ * Anything can go inside: prose, lists, images, `$$` math, nested components.
+ */
+interface Props {
+  title?: string;
+  /** Picks the colour tone and default icon. */
+  type?: 'note' | 'insight' | 'question' | 'tip' | 'warning' | 'reading';
+  /** Overrides the type's default icon. Pass `icon=""` for no icon at all. */
+  icon?: string;
+}
+
+const { title, type = 'note', icon } = Astro.props;
+
+const PRESETS = {
+  note: { tone: 'accent', icon: '' },
+  insight: { tone: 'accent', icon: '💡' },
+  question: { tone: 'violet', icon: '🤔' },
+  tip: { tone: 'success', icon: '✅' },
+  warning: { tone: 'warm', icon: '⚠️' },
+  reading: { tone: 'neutral', icon: '🔗' },
+} as const;
+
+const preset = PRESETS[type];
+const resolvedIcon = icon ?? preset.icon;
+---
+<aside class="callout" data-tone={preset.tone}>
+  {title && (
+    <p class="callout-title">
+      {resolvedIcon && <span class="callout-icon" aria-hidden="true">{resolvedIcon}</span>}
+      <span>{title}</span>
+    </p>
+  )}
+  <div class="callout-body">
+    <slot />
+  </div>
+</aside>
+
+<style>
+  .callout {
+    --tone-text: var(--color-accent);
+    --tone-bg: var(--color-accent-soft);
+    --tone-border: var(--color-accent-border);
+
+    margin: 1.8em 0;
+    padding: 1.1rem 1.3rem;
+    border: 1px solid var(--tone-border);
+    border-left: 3px solid var(--tone-text);
+    border-radius: var(--radius);
+    background: var(--tone-bg);
+  }
+
+  .callout[data-tone='warm'] {
+    --tone-text: #9a5b06;
+    --tone-bg: #fdf7ed;
+    --tone-border: #f0dcbc;
+  }
+
+  .callout[data-tone='success'] {
+    --tone-text: #1f6b45;
+    --tone-bg: #f0f8f3;
+    --tone-border: #c6e3d3;
+  }
+
+  .callout[data-tone='violet'] {
+    --tone-text: #6a46a8;
+    --tone-bg: #f8f5fd;
+    --tone-border: #e0d4f3;
+  }
+
+  .callout[data-tone='neutral'] {
+    --tone-text: var(--color-text);
+    --tone-bg: var(--color-bg-elevated);
+    --tone-border: var(--color-border);
+  }
+
+  :global([data-theme='dark']) .callout[data-tone='warm'] {
+    --tone-text: #dda75c;
+    --tone-bg: #1d1710;
+    --tone-border: #40331e;
+  }
+
+  :global([data-theme='dark']) .callout[data-tone='success'] {
+    --tone-text: #6cc295;
+    --tone-bg: #101a15;
+    --tone-border: #24402f;
+  }
+
+  :global([data-theme='dark']) .callout[data-tone='violet'] {
+    --tone-text: #b193e0;
+    --tone-bg: #16131f;
+    --tone-border: #322a47;
+  }
+
+  .callout-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    margin: 0 0 0.5em;
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1.02rem;
+    line-height: 1.3;
+    color: var(--tone-text);
+  }
+
+  .callout-icon {
+    font-size: 0.95em;
+    line-height: 1;
+  }
+
+  /* Children keep prose rhythm but shed the leading/trailing gap, so the box
+     hugs its content regardless of what the author put inside. */
+  .callout-body :global(> :first-child) { margin-top: 0; }
+  .callout-body :global(> :last-child) { margin-bottom: 0; }
+
+  .callout-body :global(ul),
+  .callout-body :global(ol) {
+    margin: 0.6em 0;
+    padding-left: 1.3em;
+  }
+
+  .callout-body :global(li) { margin-bottom: 0.3em; }
+
+  .callout-body :global(img),
+  .callout-body :global(figure) { margin: 1em auto; }
+</style>

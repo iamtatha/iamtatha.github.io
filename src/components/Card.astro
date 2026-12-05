@@ -1,0 +1,58 @@
+---
+import Tag from './Tag.astro';
+
+interface Props {
+  href: string;
+  title: string;
+  description?: string;
+  meta?: string;
+  tags?: string[];
+}
+
+const { href, title, description, meta, tags = [] } = Astro.props;
+---
+<a class="card entry-card" href={href}>
+  {meta && <p class="entry-meta">{meta}</p>}
+  <h3>{title}</h3>
+  {description && <p class="entry-description">{description}</p>}
+  {tags.length > 0 && (
+    <div class="entry-tags">
+      {tags.map((tag) => <Tag label={tag} />)}
+    </div>
+  )}
+</a>
+
+<style>
+  .entry-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: 100%;
+  }
+
+  .entry-meta {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .entry-card h3 {
+    margin: 0;
+  }
+
+  .entry-description {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+  }
+
+  .entry-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: auto;
+    padding-top: 0.5rem;
+  }
+</style>

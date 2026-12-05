@@ -1,0 +1,168 @@
+---
+title: 'The Birth of Attention: The Start We All Needed'
+description: "A clear, intuitive explanation of Bahdanau et al.'s attention mechanism in neural machine translation. Learn how attention started and why it matters for AI."
+date: 2025-08-29
+tags: ["AI & ML"]
+# Carried over from the old site. Delete this line to use the automatic
+# word-count estimate instead (which comes out at 4 minutes).
+readTime: 8
+---
+
+Well come on, we have heard the stories of *Attention is all you need* like a
+thousand times. And it doesn't stop here as the transformer model keeps giving
+us fruit, keeps creating magics. But let's look into where it all started. The
+insipiration of modern self and cross attention was by **Bahdanau et al.** when
+they introduced the first known idea of Attention. So the paper we are going to
+talk about today is nothing but
+[**Neural Machine Translation: By Jointly Learning to Align and Translate**](https://arxiv.org/abs/1409.0473).
+
+## The Problem with Previous Architectures
+
+**Fixed-length context vector bottleneck:** The major issue in previous
+RNN-based architectures were the context length. Machine translation often came
+across longer sentences and caused a fixed-context length bottleneck issues. In
+vanilla seq2seq *(Sutskever et al., 2014)*, the encoder compressed the entire
+source sentence into a single vector.
+
+![Two diagrams: the fixed-length context vector bottleneck, and an encoder-decoder struggling with a long sentence](/blog/attention/seq2seq-bottleneck.jpg)
+
+We can see the image shows two diagrams highlighting problems in early seq2seq
+models. The first diagram illustrates the fixed-length context vector
+bottleneck, where all input words are compressed into a single vector before
+decoding, leading to information loss. The second diagram shows the difficulty
+in handling long sequences, where longer sentences overload the single context
+vector, making translation less accurate.
+
+As the authors described below,
+
+<Figure
+  src="attention/quote-bottleneck.jpg"
+  alt="Paper excerpt: a neural network needs to be able to compress all the necessary information of a source sentence into a fixed-length vector, which may make it difficult to cope with long sentences"
+  width="bleed"
+/>
+
+the issues lie in context length and forming a higher order understanding of the
+input text to translate into another vector space (the target language vector
+space).
+
+## The Beginning of Attention
+
+And that is how the authors came up with the revolutionary idea to formulate a
+mutual understanding of tokens in the input space as well. Quoting the
+following lines from the paper, the authors how each token needs to concentrate
+on the other tokens and find out the relevant information to answer the
+question. This is how the context vectors are defined as well.
+
+<Figure
+  src="attention/quote-align-translate.jpg"
+  alt="Paper excerpt: we introduce an extension to the encoder-decoder model which learns to align and translate jointly, soft-searching for the source positions where the most relevant information is concentrated"
+  width="bleed"
+/>
+
+## The Architecture
+
+<Row
+  image="attention/architecture.jpg"
+  alt="Figure 1 from the paper: a bidirectional encoder whose forward and backward hidden states feed, through weights a_t,1 to a_t,T, into the decoder state generating the t-th target word"
+  caption="Figure 1 from the paper"
+  imageWidth="300px"
+>
+
+The authors defined the conditional probability as follows,
+
+$$
+\text{P}(y_i|y_1,...,y_{i-1},X) = \text{g}(y_{i-1}, s_i, c_i)
+$$
+
+So, to break it down, the next token predicted is a function of previous
+tokens, the current state and the context vector. The catch about this approach
+is the context vector. The reason why attention outperformed other approaches
+is the way it kept the context alive instead of combining all info into one
+vector.
+
+The context vector is defined as a weighted sum of the encoder hidden states,
+
+$$
+c_i = \sum_{j=1}^{T_x} \alpha_{ij} h_j
+$$
+
+For ith time, the context vector is a weighted sum of all the hidden states
+from the encoder.
+
+</Row>
+
+The weights are defined as follows,
+
+$$
+\alpha_{ij} = \frac{\exp(e_{ij})}{\sum_{k=1}^{T_x} \exp(e_{ik})}
+$$
+
+$$
+e_{ij} = a(s_{i-1}, h_j)
+$$
+
+Let's break it down. The weights are nothing but a softmax over the scores.
+Here a is the alignment model which scores how well the inputs around position
+j and the output at position i match. It is a small feed forward network
+trained for this purpose.
+
+So, to have higher level intution about it, we can see the context vector is
+derived from hidden states and a special weight for each hidden state at that
+particular time instance. Now, this weight is determined by a softmax of scores
+which in turn is a non-linear function of the previous decoder state and the
+encoder hidden state.
+
+So, the model learns to pay attention to certain words from the whole context
+given the last predicted word. This helps the model in finding out which is the
+most relevant next token.
+
+<Box title="Moment of Truth">
+
+<Figure
+  src="attention/quote-attention.jpg"
+  alt="Paper excerpt: by letting the decoder have an attention mechanism, we relieve the encoder from the burden of having to encode all information in the source sentence into a fixed-length vector"
+  width="wide"
+/>
+
+So, to explain all this in layman terms, the authors described the method of
+concentrating on all hidden states given last token predicted and creating
+context vector as method of providing **Attention**. And there starts the never
+ending journey of attention mechanism.
+
+</Box>
+
+### How It All Worked Out
+
+Before finishing this small read, I will add one more thing from the paper. The
+following section from the paper where the authors have shown the learnt
+context vector weights for each token. You see the similarities between similar
+meaning words.
+
+<Figure
+  src="attention/alignment-heatmaps.jpg"
+  alt="Figure 3 from the paper: four grayscale alignment matrices between English source sentences and their French translations, each showing a bright near-diagonal band"
+  caption="Figure 3 — four sample alignments found by RNNsearch-50"
+  width="bleed"
+/>
+
+Ofcourse, with evolving time the attention mechanism has evolved a lot. But the
+core idea remains the same and so does the heatmap of attention weights.
+
+## Conclusion
+
+This is my first blog of this kind in whatsoever platform. So I'm not sure if
+the explanation and descriptions were adequate. I prefer if you do reach out to
+me about reviews through my email:
+[tathagata2403@gmail.com](mailto:tathagata2403@gmail.com).
+
+The reason why I decided to write this is because since the firts time I read
+the paper, I wanted to find a this kinda intuitive explanation of what's going
+on and never really found one. So I decided to write one myself. And my self
+obsession led me to belive that *this is by far the best explanation there is*.
+Please do break my bubble if you find any better one.
+
+<Box type="reading" title="Further Reading">
+- [Most detailed article I found online](https://blog.paperspace.com/introduction-to-neural-machine-translation-with-bahdanaus-attention/)
+- ["Attention Is All You Need" - Original Paper](https://arxiv.org/abs/1706.03762)
+- [The Illustrated Medium Article - 1](https://medium.com/analytics-vidhya/papers-xplained-neural-machine-translation-using-bahdanau-attention-7e3274c41e14)
+</Box>

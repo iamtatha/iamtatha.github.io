@@ -1,0 +1,669 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import iitbLogo from '../assets/iitb.png';
+import coupaLogo from '../assets/coupa.png';
+import lgsiLogo from '../assets/lgsi.png';
+import type { ImageMetadata } from 'astro';
+import { academics, honours, courseGroups } from '../data/academics';
+import { experience } from '../data/experience';
+import { formatRange, formatTenure } from '../lib/tenure';
+
+type LogoKey = 'iitb' | 'coupa' | 'lgsi';
+
+/**
+ * Keyed by `logo` on an entry, so the data files stay import-free.
+ *
+ * To add an employer logo: drop the file in src/assets (a transparent PNG or
+ * SVG, square-ish, ideally trimmed of padding), import it above, and add a line
+ * here. Entries whose key is missing from this map simply render without a
+ * logo — nothing breaks in the meantime.
+ *
+ * `ink: true` marks a single-colour mark that needs inverting on the dark
+ * theme. Full-colour logos must NOT set it, or invert() would turn Coupa's
+ * blue orange and LG's crimson cyan.
+ */
+const LOGOS: Partial<Record<LogoKey, { src: ImageMetadata; alt: string; ink?: boolean }>> = {
+  iitb: { src: iitbLogo, alt: 'Indian Institute of Technology Bombay', ink: true },
+  coupa: { src: coupaLogo, alt: 'Coupa Software' },
+  lgsi: { src: lgsiLogo, alt: 'LG Soft India' },
+};
+---
+<BaseLayout
+  title="Experience"
+  description="Experience, education, honours, and graduate coursework — AI Engineer at Coupa Software, M.Tech from IIT Bombay."
+>
+  <section class="page-head">
+    <div class="container">
+      <h1>Experience</h1>
+      <p class="page-lede">
+        Where I've worked and studied, the honours along the way, and the graduate
+        coursework behind the research.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        {/* "Work", not "Experience" — the page h1 already says that, and the
+            two stacked would read as a duplicated heading. */}
+        <h2 class="section-label">Work</h2>
+        <p class="section-note">Most recent first.</p>
+      </div>
+      <div class="section-body">
+        <ul class="timeline">
+          {experience.map((x) => (
+            <li>
+              {/* The dates lead, as the marker on the spine — this is a record
+                  of when, so the when comes first. */}
+              <p class="exp-when">
+                <span class="exp-range">{formatRange(x.start, x.end)}</span>
+                <span class="row-tenure">{formatTenure(x.start, x.end)}</span>
+              </p>
+
+              <h3 class="exp-role">{x.role}</h3>
+
+              <p class="row-sub">
+                {x.logo && LOGOS[x.logo] && (
+                  <Image
+                    class={`row-logo${LOGOS[x.logo]!.ink ? ' row-logo-ink' : ''}`}
+                    src={LOGOS[x.logo]!.src}
+                    alt={LOGOS[x.logo]!.alt}
+                    width={72}
+                    height={72}
+                    densities={[1, 2]}
+                    loading="lazy"
+                  />
+                )}
+                <span class="row-org">{x.organisation}</span>
+                {x.location && <span>{x.location}</span>}
+              </p>
+
+              {x.summary && <p class="exp-summary">{x.summary}</p>}
+
+              {x.highlights && x.highlights.length > 0 && (
+                <ul class="exp-points">
+                  {x.highlights.map((point) => <li>{point}</li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">Education</h2>
+        <p class="section-note">Most recent first.</p>
+      </div>
+      <div class="section-body">
+        <ul class="entry-list">
+          {academics.map((e) => (
+            <li>
+              <div class="row-head">
+                <h3>{e.level}</h3>
+                <p class="row-meta">{e.year}</p>
+              </div>
+
+              {e.qualification && (
+                <p class="edu-qual">
+                  <span class="edu-degree">{e.qualification}</span>
+                  {e.field && <span class="edu-field">{e.field}</span>}
+                </p>
+              )}
+
+              <div class="row-foot">
+                <p class="row-sub">
+                  {e.logo && LOGOS[e.logo] && (
+                    <Image
+                      class={`row-logo${LOGOS[e.logo]!.ink ? ' row-logo-ink' : ''}`}
+                      src={LOGOS[e.logo]!.src}
+                      alt={LOGOS[e.logo]!.alt}
+                      width={72}
+                      height={72}
+                      densities={[1, 2]}
+                      loading="lazy"
+                    />
+                  )}
+                  <span>{e.institution}</span>
+                </p>
+                <p class="row-score">{e.performance}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">Honours</h2>
+        <p class="section-note">Awards and scholarships.</p>
+      </div>
+      <div class="section-body">
+        <ul class="honour-grid">
+          {honours.map((h) => (
+            <li>
+              <span class="honour-mark" aria-hidden="true"></span>
+              <h3>{h.title}</h3>
+              <p class="honour-detail">{h.detail}</p>
+              <p class="honour-when">{h.year}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">Major courses</h2>
+        <p class="section-note">Graduate coursework at IIT Bombay.</p>
+      </div>
+      <div class="section-body">
+        {courseGroups.map((group) => (
+          <div class="course-group">
+            <h3 class="course-group-label">{group.label}</h3>
+            <ul class="course-list">
+              {group.courses.map((c) => (
+                <li>
+                  <span class="course-title">{c.title}</span>
+                  <span class="course-instructor">{c.instructor}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-head {
+    padding: clamp(3rem, 6vw, 4.5rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  }
+
+  .page-head h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(2.2rem, 5vw, 3.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .page-lede {
+    max-width: 34rem;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  /* More air between sections than within them, so the four blocks read as
+     separate chapters rather than one continuous list. */
+  .section {
+    padding: 0 0 clamp(4rem, 7vw, 6rem);
+  }
+
+  .section > .container {
+    padding-top: clamp(4rem, 7vw, 6rem);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .section-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: 1.5rem 4rem;
+    align-items: start;
+  }
+
+  /* Full-strength rather than muted, so each section start is legible as a
+     heading. No accent stroke here — the honours block already uses one above
+     every award, and a second would compete with it. */
+  .section-label {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text);
+    line-height: 1.9;
+  }
+
+  /* Sticky on wide screens: the label stays beside its own content while you
+     scroll it, which is what makes one section feel distinct from the next. */
+  @media (min-width: 901px) {
+    .section-head {
+      position: sticky;
+      top: 5.5rem;
+    }
+  }
+
+  .section-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  .section-body {
+    max-width: 44rem;
+  }
+
+  /* ---------- Education rows ----------
+     Three tiers per entry: the level reads first in the serif ("Master's"),
+     the formal qualification and field sit directly under it, then institution
+     and result share a baseline. */
+
+  .entry-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .entry-list li + li {
+    margin-top: 1.6rem;
+    padding-top: 1.6rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+  }
+
+  /* Serif and larger — this is the line the eye should land on. */
+  .row-head h3 {
+    margin: 0;
+    font-size: 1.3rem;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+
+  .row-meta {
+    margin: 0;
+    flex-shrink: 0;
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    font-variant-numeric: lining-nums;
+  }
+
+  .edu-qual {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.5rem;
+    margin: 0.3rem 0 0;
+    font-size: 0.93rem;
+  }
+
+  /* The formal designation stays at full strength so it is read straight
+     after the level, with the field one step quieter beside it. */
+  .edu-degree {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .edu-field {
+    color: var(--color-text-muted);
+  }
+
+  /* A hairline between designation and field, so the two read as one line
+     without a literal separator character. `vertical-align` lifts it off the
+     baseline to sit at mid-x-height. */
+  .edu-field::before {
+    content: '';
+    display: inline-block;
+    width: 0.75rem;
+    height: 1px;
+    margin-right: 0.55rem;
+    vertical-align: 0.25em;
+    background: var(--color-border);
+  }
+
+  .row-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.2rem 1.5rem;
+    margin-top: 0.65rem;
+  }
+
+  .row-sub {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--color-text-muted);
+  }
+
+  .row-logo {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+
+  /* Only single-colour marks invert on dark — the IITB crest is black line art
+     and would otherwise vanish into the page. Colour logos are left alone, or
+     invert() would turn Coupa's blue orange and LG's crimson cyan. */
+  :global(:root[data-theme='dark']) .row-logo-ink {
+    filter: invert(1);
+    opacity: 0.85;
+  }
+
+  /* ---------- Work ----------
+     A timeline: roles hang off a continuous spine with a node each, so the
+     section reads as a career running down the page. Education keeps plain
+     hairline-separated rows, honours is a three-up shelf, courses are grouped
+     lists — each section gets its own structure so none is mistaken for
+     another. */
+  .timeline {
+    list-style: none;
+    margin: 0;
+    /* Room for the spine and nodes, which sit in this padding. */
+    padding: 0 0 0 1.6rem;
+    border-left: 1px solid var(--color-border);
+    display: grid;
+    gap: 2.25rem;
+  }
+
+  .timeline > li {
+    position: relative;
+  }
+
+  /* The node. The page-coloured ring punches it out of the spine, so the line
+     appears to pass behind rather than through it. */
+  .timeline > li::before {
+    content: '';
+    position: absolute;
+    /* Centred on the date marker, which is now the first line of the entry. */
+    top: 0.25rem;
+    left: calc(-1.6rem - 4.5px);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 3.5px var(--color-bg);
+  }
+
+  /* The organisation sits at full strength because it is the fact people
+     scan for. */
+  .row-org {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  /* The dated marker at each station. Small caps in the accent, aligned with
+     the node on the spine — the line it labels. */
+  .exp-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.1rem;
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-variant-numeric: lining-nums;
+  }
+
+  .exp-range {
+    color: var(--color-accent);
+  }
+
+  /* How long the role ran, beside the dates. Lowercase against the marker's
+     small caps, so "2y 6m" reads as a measurement rather than more label. */
+  .row-tenure {
+    text-transform: none;
+    letter-spacing: 0.01em;
+    color: var(--color-text-muted);
+  }
+
+  /* Drawn separator rather than a typed middot, so a screen reader doesn't
+     announce punctuation between the two halves. The markup keeps a real space
+     there, which is what copied text picks up. */
+  .row-tenure::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin: 0 0.4rem 0 calc(0.4rem - 0.25em);
+    border-radius: 50%;
+    vertical-align: 0.15em;
+    background: var(--color-text-muted);
+    opacity: 0.6;
+  }
+
+  /* Serif and a size up from the organisation under it, so the role is what
+     the eye lands on after the date. */
+  .exp-role {
+    margin: 0 0 0.3rem;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+
+  .exp-summary {
+    margin: 0.55rem 0 0;
+    max-width: 42rem;
+    font-size: 0.95rem;
+    color: var(--color-text-muted);
+  }
+
+  .exp-points {
+    margin: 0.6rem 0 0;
+    padding-left: 1.05rem;
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .exp-points li {
+    font-size: 0.93rem;
+    color: var(--color-text-muted);
+  }
+
+  .exp-points li::marker {
+    color: var(--color-accent);
+  }
+
+  /* Shares the row-foot baseline with the institution, so no top margin. */
+  .row-score {
+    margin: 0;
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 0.95rem;
+    font-variant-numeric: lining-nums;
+  }
+
+  /* ---------- Honours ----------
+     Three abreast rather than stacked rows — the only horizontal block on a
+     page of vertical lists, so the section reads as a set of accolades on
+     display. The award leads; the year is demoted to a footnote at the bottom,
+     because what was won matters more than when. */
+  .honour-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+    gap: 2rem 2.25rem;
+  }
+
+  .honour-grid li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* A short accent stroke instead of a full-width rule — a marker, not a
+     divider. */
+  .honour-mark {
+    width: 2.25rem;
+    height: 2px;
+    margin-bottom: 0.9rem;
+    background: var(--color-accent);
+  }
+
+  /* Serif, where the education rows are body-font semibold — so the two
+     sections do not read as the same component twice. */
+  .honour-grid h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.02rem;
+    line-height: 1.35;
+  }
+
+  .honour-detail {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  /* Pinned to the bottom so the years line up across uneven columns. */
+  .honour-when {
+    margin: auto 0 0;
+    font-size: 0.76rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--color-text-muted);
+    font-variant-numeric: lining-nums;
+  }
+
+  /* ---------- Courses ---------- */
+
+  /* Groups are separated by space alone. The single rule in each group belongs
+     to its label, so the line binds the heading to the courses under it rather
+     than fencing one group off from the next — otherwise the label floats
+     between two lists and reads as neither. */
+  .course-group + .course-group {
+    margin-top: 2.5rem;
+  }
+
+  .course-group-label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    /* Accent, not text colour: the course titles below are already text
+       colour, so a neutral heading reads as just another line of the list. */
+    color: var(--color-accent);
+  }
+
+  /* The rule runs from the end of the label to the right edge, so the heading
+     sits in the line rather than above it. */
+  .course-group-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--color-accent-border);
+  }
+
+  .course-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  .course-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.15rem 1.5rem;
+  }
+
+  .course-title {
+    font-size: 0.97rem;
+  }
+
+  .course-instructor {
+    flex-shrink: 0;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  @media (max-width: 900px) {
+    .section-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page-head {
+      padding: 2.25rem 0 2rem;
+    }
+
+    .section {
+      padding-bottom: 2.5rem;
+    }
+
+    .section > .container {
+      padding-top: 2.5rem;
+    }
+
+    .section-grid {
+      gap: 0.7rem;
+    }
+
+    .entry-list li + li {
+      margin-top: 1.15rem;
+      padding-top: 1.15rem;
+    }
+
+    .row-sub,
+    .course-title {
+      font-size: 0.93rem;
+    }
+
+    .row-meta {
+      white-space: normal;
+    }
+
+    /* Stacked, the section note sits directly above the first group label —
+       both small text, so the label needs a little air to stay a heading. */
+    .course-group:first-child {
+      margin-top: 0.5rem;
+    }
+
+    /* Single column on phones, so the year no longer needs to hold a shared
+       baseline and can sit tight under its own detail. */
+    .honour-grid {
+      gap: 1.6rem;
+    }
+
+    .honour-mark {
+      margin-bottom: 0.7rem;
+    }
+
+    .honour-detail {
+      margin-bottom: 0.5rem;
+      font-size: 0.88rem;
+    }
+
+    .honour-when {
+      margin-top: 0;
+    }
+  }
+</style>

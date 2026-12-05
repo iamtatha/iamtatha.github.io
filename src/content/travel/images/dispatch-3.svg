@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000">
+  <rect width="1400" height="1000" fill="#dfe3ee"/>
+  <path d="M0 540 L260 300 L470 540 Z" fill="#9aa4c4"/>
+  <path d="M380 560 L700 230 L1020 560 Z" fill="#7a86ad"/>
+  <path d="M940 540 L1180 320 L1400 540 Z" fill="#9aa4c4"/>
+  <rect y="540" width="1400" height="460" fill="#5f6b92"/>
+  <path d="M0 700 Q 350 640 700 700 T 1400 700 L1400 1000 L0 1000 Z" fill="#4c567a"/>
+  <text x="700" y="150" font-family="Inter, sans-serif" font-size="46" font-weight="600" fill="#3a4164" text-anchor="middle">Dispatch 3</text>
+  <text x="700" y="210" font-family="Inter, sans-serif" font-size="30" fill="#4c567a" text-anchor="middle">replace with a travel clip poster</text>
+</svg>

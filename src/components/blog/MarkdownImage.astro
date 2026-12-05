@@ -1,0 +1,65 @@
+---
+/**
+ * Replaces the plain `<img>` that markdown image syntax produces, so an
+ * ordinary image line gets the blog's framing for free:
+ *
+ *   ![An attention heatmap](./heatmap.png "Figure 2 — alignment scores")
+ *
+ * The markdown *title* (the quoted part) becomes the caption; the alt text
+ * stays alt text. With no title it renders as a centred, bordered image.
+ *
+ * Local paths like `./heatmap.png` are optimised by Astro before reaching
+ * here; `/blog/...` paths from `public/` pass through untouched.
+ */
+interface Props {
+  src: string;
+  alt?: string;
+  title?: string;
+  [key: string]: unknown;
+}
+
+const { title, alt = '', ...rest } = Astro.props;
+---
+{title ? (
+  <figure class="post-figure md-figure">
+    <img {...rest} alt={alt} loading="lazy" decoding="async" />
+    <figcaption>{title}</figcaption>
+  </figure>
+) : (
+  <img class="md-image" {...rest} alt={alt} loading="lazy" decoding="async" />
+)}
+
+<style>
+  .md-figure {
+    margin: 1.8em auto;
+    width: 80%;
+    max-width: 100%;
+  }
+
+  .md-figure img,
+  .md-image {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+  }
+
+  .md-image {
+    display: block;
+    width: 80%;
+    margin: 1.8em auto;
+  }
+
+  .md-figure figcaption {
+    margin-top: 0.6em;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  @media (max-width: 640px) {
+    .md-figure,
+    .md-image { width: 100%; }
+  }
+</style>

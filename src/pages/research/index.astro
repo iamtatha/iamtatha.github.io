@@ -1,0 +1,573 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ResearchLinks from '../../components/ResearchLinks.astro';
+import { RESEARCH_PROFILES } from '../../data/site';
+
+const all = await getCollection('research');
+
+/**
+ * Newest first. Many entries share a year, so `order` — which is curated by
+ * hand, newest first — breaks the tie and keeps the sequence stable.
+ */
+const byDate = [...all].sort(
+  (a, b) => b.data.year - a.data.year || a.data.order - b.data.order
+);
+
+/**
+ * Written output is one chronological list rather than a section per venue
+ * type; the kind is carried on each entry as a coloured chip instead. Talks
+ * and posters stay separate, since they are a different kind of thing.
+ */
+const PUBLICATION_KINDS = ['journal', 'conference', 'chapter', 'preprint'];
+
+const groups = [
+  {
+    key: 'publications',
+    label: 'Publications',
+    short: 'Publications',
+    note: 'Journal articles, conference and workshop papers, book chapters, and preprints — newest first.',
+    items: byDate.filter((e) => PUBLICATION_KINDS.includes(e.data.kind)),
+  },
+  {
+    key: 'talk',
+    label: 'Talks',
+    short: 'Talks',
+    note: 'Conference and seminar presentations.',
+    items: byDate.filter((e) => e.data.kind === 'talk'),
+  },
+  {
+    key: 'poster',
+    label: 'Posters',
+    short: 'Posters',
+    note: 'Symposium and conference posters.',
+    items: byDate.filter((e) => e.data.kind === 'poster'),
+  },
+].filter((g) => g.items.length > 0);
+
+const profiles = RESEARCH_PROFILES;
+
+/** Marks my own name in an author list so it stands out when scanning. */
+const SELF = ['Tathagata Dey', 'T. Dey'];
+const isSelf = (name: string) => SELF.includes(name.trim());
+---
+<BaseLayout
+  title="Research"
+  description="Publications, talks, and posters by Tathagata Dey — generative AI and NLP at CFILT, IIT Bombay, and earlier computational biology work."
+>
+  <section class="page-head">
+    <div class="container">
+      <h1>Research</h1>
+      <p class="page-lede">
+        Around three years on generative AI and natural language processing at the CFILT Lab,
+        IIT Bombay, under Prof. Pushpak Bhattacharyya — following four years in computational
+        biology and bioinformatics at CIRE, Kolkata.
+      </p>
+      <nav class="profile-links" aria-label="Research profiles">
+        {profiles.map((p) => (
+          <a
+            class="btn profile-link"
+            style={`--profile-color: ${p.color};`}
+            href={p.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="profile-dot" aria-hidden="true"></span>
+            {p.label}
+          </a>
+        ))}
+      </nav>
+
+      {/* Doubles as a key for the colours used further down the page. */}
+      <nav class="kind-index" aria-label="Jump to a section">
+        {groups.map((group) => (
+          <a class="kind-chip" href={`#${group.key}`} data-kind={group.key}>
+            <span class="kind-dot" aria-hidden="true"></span>
+            {group.short}
+            <span class="kind-chip-count">{group.items.length}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  </section>
+
+  {groups.map((group) => (
+    <section class="section" id={group.key} data-kind={group.key}>
+      <div class="container section-grid">
+        <div class="section-head">
+          <h2 class="section-label">
+            <span class="kind-dot" aria-hidden="true"></span>
+            {group.label}
+          </h2>
+          <p class="section-count">
+            {group.items.length} {group.items.length === 1 ? 'entry' : 'entries'}
+          </p>
+          <p class="section-note">{group.note}</p>
+        </div>
+
+        <div class="section-body">
+          <ul class="entry-list">
+            {/* The venue type is carried by the colour of the hanging number:
+                `data-kind` sets `--kind`, which the `::before` counter is drawn
+                in. No chip, no badge — in a reference list the venue text
+                already says what the thing is. */}
+            {group.items.map((e) => (
+              <li
+                class="entry"
+                data-kind={e.data.kind}
+                data-highlight={e.data.highlight ? '' : undefined}
+              >
+                <h3>{e.data.title}</h3>
+
+                {e.data.authors.length > 0 && (
+                  <p class="entry-authors">
+                    {e.data.authors.map((name, i) => (
+                      <>
+                        {i > 0 && ', '}
+                        {isSelf(name) ? <strong>{name}</strong> : name}
+                      </>
+                    ))}
+                  </p>
+                )}
+
+                <p class="entry-venue">
+                  {e.data.venue} &middot; {e.data.year}
+                  {e.data.status === 'preprint' && e.data.kind !== 'preprint' && (
+                    <span class="entry-badge">Preprint</span>
+                  )}
+                  {e.data.highlight && <span class="entry-selected">Selected</span>}
+                </p>
+
+                {e.data.about && (
+                  <>
+                    {/* On a phone the description is folded away entirely, so
+                        the list stays a scannable index of titles and venues.
+                        The label sits before the text so it does not move when
+                        the text appears below it.
+
+                        A checkbox rather than a script, so it still opens if
+                        the page's JavaScript never runs. Shown in full on
+                        desktop, where there is room. */}
+                    <input type="checkbox" id={`about-${e.id}`} class="about-toggle visually-hidden" />
+                    <label class="about-more" for={`about-${e.id}`}>
+                      <span class="about-more-open">Show description</span>
+                      <span class="about-more-close">Hide description</span>
+                    </label>
+                    <p class="entry-about">{e.data.about}</p>
+                  </>
+                )}
+
+                <ResearchLinks links={e.data.links} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  ))}
+</BaseLayout>
+
+<style>
+  .page-head {
+    padding: clamp(3rem, 6vw, 4.5rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  }
+
+  .page-head h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(2.2rem, 5vw, 3.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .page-lede {
+    max-width: 38rem;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  .profile-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+
+  /* Each profile button carries a hint of its service's brand colour — a dot at
+     full strength, and a border tinted just enough to read as that service.
+     Doubled class so these win over the plain `.btn` rules in global.css. */
+  .btn.profile-link {
+    gap: 0.5rem;
+    background: transparent;
+    border-color: var(--color-border);
+    border-color: color-mix(in srgb, var(--profile-color) 34%, var(--color-border));
+    color: var(--color-text-muted);
+  }
+
+  .btn.profile-link:hover {
+    border-color: color-mix(in srgb, var(--profile-color) 72%, var(--color-border));
+    color: var(--color-text);
+  }
+
+  .profile-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--profile-color);
+  }
+
+  /* ---------- Kind colours ----------
+     One hue per kind, at a similar lightness so nothing shouts over anything
+     else. `--kind` is the ink (rail, dot, label); `--kind-tint` is the wash
+     behind a heading or chip. Set on any element carrying `data-kind`, so the
+     section heads, the index chips, and the per-entry venue chips all stay in
+     step from a single place. */
+
+  [data-kind='publications'] { --kind: #1c4fb0; --kind-tint: #eef3fc; }
+  [data-kind='journal']      { --kind: #1c4fb0; --kind-tint: #eef3fc; }
+  [data-kind='conference']   { --kind: #0f766e; --kind-tint: #eaf7f5; }
+  [data-kind='chapter']      { --kind: #9a5b06; --kind-tint: #fcf4e8; }
+  [data-kind='preprint']     { --kind: #6a46a8; --kind-tint: #f5f1fc; }
+  [data-kind='talk']         { --kind: #a63d5e; --kind-tint: #fdeff3; }
+  [data-kind='poster']       { --kind: #3f6212; --kind-tint: #f2f8e8; }
+
+  :global([data-theme='dark']) [data-kind='publications'] { --kind: #7ba5f5; --kind-tint: #141a26; }
+  :global([data-theme='dark']) [data-kind='journal']      { --kind: #7ba5f5; --kind-tint: #141a26; }
+  :global([data-theme='dark']) [data-kind='conference']   { --kind: #51b9ab; --kind-tint: #0e1a19; }
+  :global([data-theme='dark']) [data-kind='chapter']      { --kind: #e0aa60; --kind-tint: #1c1610; }
+  :global([data-theme='dark']) [data-kind='preprint']     { --kind: #b79ae5; --kind-tint: #16131e; }
+  :global([data-theme='dark']) [data-kind='talk']         { --kind: #e68ea8; --kind-tint: #201319; }
+  :global([data-theme='dark']) [data-kind='poster']       { --kind: #a8ca6c; --kind-tint: #151b0f; }
+
+  .kind-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 2px;
+    background: var(--kind);
+  }
+
+  /* ---------- Section index ---------- */
+
+  .kind-index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.75rem;
+  }
+
+  .kind-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.32rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    transition: border-color var(--transition-fast), background var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .kind-chip:hover {
+    border-color: var(--kind);
+    background: var(--kind-tint);
+    color: var(--kind);
+  }
+
+  .kind-chip-count {
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+  }
+
+  .kind-chip:hover .kind-chip-count { color: var(--kind); }
+
+  /* ---------- Sections ---------- */
+
+  .section {
+    padding: 0 0 clamp(2.5rem, 4vw, 3.5rem);
+    scroll-margin-top: 4.5rem;
+  }
+
+  .section-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: 1.5rem 3rem;
+    align-items: start;
+    padding-top: clamp(2.5rem, 4vw, 3.5rem);
+  }
+
+  /* The heading block is a tinted card in the section's colour, so the eye can
+     find where one kind of work ends and the next begins without reading. */
+  .section-head {
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius);
+    background: var(--kind-tint);
+    border-left: 3px solid var(--kind);
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--kind);
+    line-height: 1.5;
+  }
+
+  .section-count {
+    margin: 0.5rem 0 0;
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--kind);
+    opacity: 0.75;
+  }
+
+  .section-note {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  /* No rail down the whole run: the heading card already carries the colour,
+     and a second line 10px from a highlighted entry's own rule read as a
+     mistake. The gutter is kept so that rule has somewhere to sit without the
+     titles shifting. */
+  .section-body {
+    max-width: 44rem;
+    padding-left: 0.9rem;
+  }
+
+  @media (max-width: 640px) {
+    .section-body {
+      padding-left: 0.7rem;
+    }
+  }
+
+  .ongoing-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .ongoing-list li {
+    font-size: 0.97rem;
+    color: var(--color-text-muted);
+    padding-left: 1rem;
+    border-left: 2px solid var(--color-border);
+  }
+
+  /* ---------- Entries: a reference list ----------
+     Numbered with a hanging indent, the way a bibliography is set. The numbers
+     carry the separating, so there are no rules between entries — which is
+     what keeps this page from reading like the stacked rows on /projects/ and
+     /experience/. Counter resets per section, so each kind numbers from 1. */
+  .entry-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-reset: entry;
+    display: grid;
+    gap: 1.6rem;
+  }
+
+  .entry-list li {
+    counter-increment: entry;
+    position: relative;
+    padding-left: 2.6rem;
+  }
+
+  .entry-list li::before {
+    content: '[' counter(entry) ']';
+    position: absolute;
+    top: 0.15rem;
+    left: 0;
+    width: 2.1rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    color: var(--kind);
+  }
+
+  .entry-list h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+    line-height: 1.35;
+  }
+
+  @media (max-width: 640px) {
+    .entry-list li {
+      padding-left: 2.1rem;
+    }
+
+    .entry-list li::before {
+      width: 1.7rem;
+      font-size: 0.75rem;
+    }
+  }
+
+  /* ---------- Selected entries ----------
+     `highlight: true` in frontmatter. No panel and no fill — on a reference
+     list that reads as marketing. Instead the hanging number goes solid in the
+     accent colour, a hairline rule runs down the gutter, and the word
+     "Selected" is set small beside the venue. Enough to catch the eye on a
+     scan, quiet enough to belong on a publication list.
+
+     Written as `.entry-list li[...]` rather than `.entry[...]`: the base
+     `.entry-list li::before` rule carries an extra element selector, which
+     out-ranks a plain class+attribute one once Astro adds its scoping
+     attributes. */
+  .entry-list li[data-highlight] {
+    border-left: 2px solid var(--kind);
+    margin-left: -0.9rem;
+    padding-left: 3.5rem;
+  }
+
+  .entry-list li[data-highlight]::before {
+    left: 0.9rem;
+  }
+
+  .entry-list li[data-highlight] h3 {
+    font-weight: 700;
+  }
+
+  .entry-selected {
+    margin-left: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--kind);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .entry-list li[data-highlight] {
+      margin-left: -0.7rem;
+      padding-left: 2.8rem;
+    }
+
+    .entry-list li[data-highlight]::before {
+      left: 0.7rem;
+    }
+  }
+
+  .entry-authors {
+    margin: 0 0 0.2rem;
+    font-size: 0.92rem;
+    color: var(--color-text);
+  }
+
+  .entry-authors strong {
+    font-weight: 600;
+  }
+
+  .entry-venue {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  .entry-badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.1em 0.5em;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .entry-about {
+    margin: 0.6rem 0 0;
+    font-size: 0.95rem;
+    color: var(--color-text-muted);
+  }
+
+  /* ---------- Descriptions on a phone ----------
+     Folded away behind "Show description", so a phone shows a clean index of
+     titles, authors and venues rather than a wall of abstracts. Desktop has
+     the room, so there the text is simply always open and the label hidden. */
+
+  .about-more { display: none; }
+
+  @media (max-width: 640px) {
+    .about-toggle:not(:checked) ~ .entry-about {
+      display: none;
+    }
+
+    .about-more {
+      display: inline-block;
+      margin-top: 0.55rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--color-accent);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .about-toggle:checked ~ .entry-about {
+      margin-top: 0.45rem;
+    }
+
+    .about-toggle:checked ~ .about-more .about-more-open { display: none; }
+    .about-toggle:not(:checked) ~ .about-more .about-more-close { display: none; }
+
+    /* The checkbox is visually hidden but focusable, so the label carries the
+       focus ring for keyboard users. */
+    .about-toggle:focus-visible ~ .about-more {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+      border-radius: 3px;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .section-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page-head {
+      padding: 2.25rem 0 2rem;
+    }
+
+    .section {
+      padding-bottom: 2.5rem;
+    }
+
+    .section > .container {
+      padding-top: 2.5rem;
+    }
+
+    .section-grid {
+      gap: 0.7rem;
+    }
+
+    .entry-list {
+      gap: 1.3rem;
+    }
+
+    .entry-about,
+    .ongoing-list li {
+      font-size: 0.93rem;
+    }
+  }
+</style>

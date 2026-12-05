@@ -1,0 +1,513 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Tag from '../../components/Tag.astro';
+import NotesPanel from '../../components/blog/NotesPanel.astro';
+import {
+  formatDate,
+  monthKey,
+  monthLabel,
+  readingTime,
+  sortedNotes,
+  sortedPosts,
+} from '../../lib/blog';
+import '../../styles/prose.css';
+import 'katex/dist/katex.min.css';
+
+const posts = sortedPosts(await getCollection('blog'));
+// Pinned notes come back first, primary above secondary.
+const notes = sortedNotes(await getCollection('notes'));
+
+// A note has no summary — its body *is* the note — so each one is rendered
+// here and shown in full in the feed.
+const renderedNotes = await Promise.all(
+  notes.map(async (note) => ({ note, Content: (await render(note)).Content }))
+);
+
+// Filters act on the posts column only — the notes feed is a plain
+// chronological timeline, the way an embedded one would be.
+const allTags = [...new Set(posts.flatMap((post) => post.data.tags))].sort((a, b) =>
+  a.localeCompare(b)
+);
+
+const months = [
+  ...new Map(posts.map((post) => [monthKey(post.data.date), post.data.date])).entries(),
+]
+  .sort((a, b) => b[0].localeCompare(a[0]))
+  .map(([key, date]) => ({ key, label: monthLabel(date) }));
+---
+<BaseLayout title="Blog" description="Writing on research, machine learning, and whatever else is on my mind.">
+  <section class="container page-header">
+    <h1>Blog &amp; Notes</h1>
+    <p>Long-form write-ups, and shorter notes as they come.</p>
+  </section>
+
+  <div class="container blog-layout">
+    {/* Side by side on a wide screen, the two columns need no switch. Stacked
+        on a phone they do, or the notes sit below a whole page of posts. */}
+    {renderedNotes.length > 0 && (
+      <div class="kind-switch" data-kind-switch role="group" aria-label="Show">
+        <button type="button" data-value="all" aria-pressed="true">All</button>
+        <button type="button" data-value="notes" aria-pressed="false">Notes</button>
+        <button type="button" data-value="blogs" aria-pressed="false">Blogs</button>
+      </div>
+    )}
+
+    {/* Notes come first in the document, which is what puts them in the left
+        column on a wide screen and at the top of the stack on a phone — no
+        CSS reordering, so the reading and tab order match what is on screen. */}
+    {renderedNotes.length > 0 && (
+      <aside class="feed" data-section="notes" aria-labelledby="feed-title">
+        <div class="column-head">
+          <h2 class="column-title" id="feed-title">Notes</h2>
+        </div>
+
+        <NotesPanel notes={renderedNotes} showCount class="feed-panel" />
+      </aside>
+    )}
+
+    <div class="writing" data-section="blogs">
+      <div class="column-head">
+        <h2 class="column-title">Blogs</h2>
+
+        <div class="filters" aria-label="Filter posts">
+          {allTags.length > 0 && (
+            <div class="filter-group">
+              <span class="filter-heading">Tag</span>
+              <div class="filter-options" data-filter="tag">
+                <button type="button" data-value="all" aria-pressed="true">All</button>
+                {allTags.map((tag) => (
+                  <button type="button" data-value={tag} aria-pressed="false">{tag}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {months.length > 1 && (
+            <div class="filter-group">
+              <span class="filter-heading">Month</span>
+              <div class="filter-options" data-filter="month">
+                <button type="button" data-value="all" aria-pressed="true">All</button>
+                {months.map((month) => (
+                  <button type="button" data-value={month.key} aria-pressed="false">{month.label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div class="posts">
+        {posts.map((post) => {
+          const { title, description, date, tags, pinned, draft, readTime } = post.data;
+
+          return (
+            <a
+              class="entry-post"
+              href={`/blog/${post.id}/`}
+              data-entry
+              data-pinned={pinned ? '' : undefined}
+              data-tags={tags.join('|')}
+              data-month={monthKey(date)}
+            >
+              <div class="entry-top">
+                {pinned && (
+                  <span class="entry-pin">
+                    <svg class="entry-pin-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                      <path
+                        d="M6.3 1.6h3.4l-.5 1 .9 3.2 2.1 1.9c.4.4.1 1.1-.5 1.1H8.8l-.3 5.3c0 .4-.6.4-.6 0L7.6 8.8H4.9c-.6 0-.9-.7-.5-1.1l2.1-1.9.9-3.2-.5-1Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    Pinned
+                  </span>
+                )}
+                <span>{formatDate(date)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{readTime ?? readingTime(post.body)} min read</span>
+                {draft && <span class="entry-flag">Draft</span>}
+              </div>
+              <h3>{title}</h3>
+              <p class="entry-description">{description}</p>
+              <div class="entry-foot">
+                {tags.length > 0 && (
+                  <div class="entry-tags">{tags.map((tag) => <Tag label={tag} />)}</div>
+                )}
+                {/* Marks the card as going somewhere — a note never does. */}
+                <span class="entry-cue" aria-hidden="true">Read post &rarr;</span>
+              </div>
+            </a>
+          );
+        })}
+
+        <p class="posts-empty" id="posts-empty" hidden>No posts match those filters.</p>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  // Filters only ever touch the posts column; the notes feed is left alone.
+  const active = { tag: 'all', month: 'all' };
+  const entries = [...document.querySelectorAll<HTMLElement>('.posts [data-entry]')];
+  const empty = document.getElementById('posts-empty');
+
+  function apply() {
+    let shown = 0;
+
+    for (const entry of entries) {
+      const tags = (entry.dataset.tags || '').split('|').filter(Boolean);
+      const matches =
+        (active.tag === 'all' || tags.includes(active.tag)) &&
+        (active.month === 'all' || entry.dataset.month === active.month);
+
+      entry.hidden = !matches;
+      if (matches) shown += 1;
+    }
+
+    if (empty) empty.hidden = shown > 0;
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-filter]').forEach((group) => {
+    const name = group.dataset.filter as keyof typeof active;
+
+    group.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest('button');
+      if (!button) return;
+
+      active[name] = button.dataset.value || 'all';
+      group
+        .querySelectorAll('button')
+        .forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+      apply();
+    });
+  });
+
+  // Blogs / Notes / All. The choice is recorded as a data attribute on the
+  // layout and acted on by CSS inside the narrow-screen media query, rather
+  // than by setting `hidden` on the sections. That way a selection made on a
+  // phone cannot leave a column hidden if the window is later widened to the
+  // two-column layout, where the switch is not even shown.
+  const layout = document.querySelector<HTMLElement>('.blog-layout');
+  const kindSwitch = document.querySelector<HTMLElement>('[data-kind-switch]');
+
+  kindSwitch?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest('button');
+    if (!button || !layout) return;
+
+    layout.dataset.show = button.dataset.value || 'all';
+    kindSwitch
+      .querySelectorAll('button')
+      .forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+  });
+
+  // The feed scrolls inside its own panel, so `scrollIntoView` on a note has
+  // to run explicitly — the browser will not do it for an element inside an
+  // overflow container on load.
+  if (location.hash.startsWith('#note-')) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'center' });
+  }
+</script>
+
+<style>
+  .page-header { padding: 3rem 1.5rem 1.5rem; }
+  .page-header p { color: var(--color-text-muted); margin-bottom: 0; }
+
+  /* Two independent columns: the writing, and the notes feed. They are
+     separate regions, each with its own heading, so a visitor sees the feed as
+     its own thing rather than something mixed into the post list. */
+  .blog-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    padding: 0.5rem 1.5rem 4rem;
+    align-items: start;
+  }
+
+  /* Notes left, blogs right. Notes are first in the document, so the columns
+     need no reordering — the feed simply takes the fixed-width first track. */
+  @media (min-width: 1000px) {
+    .blog-layout {
+      grid-template-columns: 22rem minmax(0, 1fr);
+      gap: 3rem;
+    }
+  }
+
+  .writing { min-width: 0; }
+
+  /* --- Blogs / Notes / All (narrow screens only) --- */
+
+  .kind-switch {
+    display: inline-flex;
+    align-self: start;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg-elevated);
+  }
+
+  .kind-switch button {
+    border: none;
+    border-radius: 999px;
+    background: none;
+    padding: 0.38rem 0.95rem;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    line-height: 1.2;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: color var(--transition-fast), background var(--transition-fast);
+  }
+
+  .kind-switch button[aria-pressed='true'] {
+    background: var(--color-bg);
+    color: var(--color-accent);
+    font-weight: 600;
+    box-shadow: 0 1px 3px var(--color-shadow);
+  }
+
+  @media (max-width: 999px) {
+    /* Sits above both stacked sections. */
+    .kind-switch { margin-bottom: 0.5rem; }
+
+    .blog-layout[data-show='blogs'] [data-section='notes'],
+    .blog-layout[data-show='notes'] [data-section='blogs'] {
+      display: none;
+    }
+
+    /* With one section on screen its heading is the page's subject, so it can
+       speak up a little. */
+    .column-title { font-size: 0.85rem; color: var(--color-text); }
+  }
+
+  /* Side by side, the columns speak for themselves. */
+  @media (min-width: 1000px) {
+    .kind-switch { display: none; }
+  }
+
+  /* --- column headings --- */
+
+  .column-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1.1rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--color-border);
+    min-height: 2.4rem;
+  }
+
+  .column-title {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-family: var(--font-body);
+    color: var(--color-text-muted);
+  }
+
+  /* --- filters --- */
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+  }
+
+  .filter-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+  }
+
+  .filter-heading {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .filter-options button {
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: border-color var(--transition-fast), color var(--transition-fast),
+      background var(--transition-fast);
+  }
+
+  .filter-options button:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
+
+  .filter-options button[aria-pressed='true'] {
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  /* --- posts --- */
+
+  .posts {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    min-width: 0;
+  }
+
+  /* A post is an enclosed card that leads somewhere: filled, bordered, with a
+     serif headline, a read time and a "Read post" cue. A note is the opposite
+     — open, unfilled, hung off a left spine (see NoteItem.astro). The contrast
+     in shape is what separates the two kinds at a glance in one column. */
+  .entry-post {
+    display: block;
+    padding: 1.4rem 1.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    text-decoration: none;
+    color: var(--color-text);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .entry-post:hover {
+    border-color: var(--color-accent);
+    box-shadow: 0 4px 16px var(--color-shadow);
+  }
+
+  .entry-post[data-pinned] {
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-soft);
+  }
+
+  .entry-post h3 {
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1.3rem;
+    line-height: 1.25;
+    margin: 0.3rem 0 0.4rem;
+  }
+
+  .entry-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  .entry-flag {
+    padding: 0.1em 0.55em;
+    border: 1px solid var(--color-accent-border);
+    border-radius: 999px;
+    color: var(--color-accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.03em;
+  }
+
+  /* Matches the badge on a pinned note, so the one pinned post and the one
+     pinned note read as the same idea across the two columns. */
+  .entry-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    padding: 0.18em 0.55em 0.18em 0.45em;
+    border: 1px solid var(--color-accent-border);
+    border-radius: 999px;
+    color: var(--color-accent);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .entry-pin-icon {
+    width: 0.85em;
+    height: 0.85em;
+    flex-shrink: 0;
+  }
+
+  .entry-description {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+  }
+
+  .entry-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    margin-top: 0.9rem;
+  }
+
+  .entry-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .entry-cue {
+    margin-left: auto;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--color-accent);
+  }
+
+  .posts-empty {
+    color: var(--color-text-muted);
+    padding: 1rem 0;
+  }
+
+  /* --- notes feed ---
+     The panel's own frame comes from NotesPanel.astro; what belongs here is
+     only how this page sizes and positions it. The inner class names are
+     reached with :global() because they belong to that component. */
+
+  .feed { min-width: 0; }
+
+  /* On wide screens the panel holds its place while the posts scroll past.
+     The cap lives on `.feed` rather than on the items, so the panel is bounded
+     however many notes there are and the items take the rest of the space and
+     scroll inside it. 38rem is short enough to sit fully on screen when the
+     page first loads; the viewport term keeps that true on a short window. */
+  @media (min-width: 1000px) {
+    .feed {
+      position: sticky;
+      top: 5rem;
+      max-height: min(38rem, calc(100vh - 12rem));
+      display: flex;
+      flex-direction: column;
+    }
+
+    .feed :global(.feed-panel) {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .feed :global(.notes-items) {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+  }
+</style>

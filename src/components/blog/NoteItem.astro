@@ -1,0 +1,331 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Tag from '../Tag.astro';
+import avatar from '../../assets/profile.png';
+import { SITE_NAME } from '../../data/site';
+import { formatDate, monthKey } from '../../lib/blog';
+
+/**
+ * One row of the notes feed — a short statement standing on its own: avatar,
+ * name, dated permalink, body. Nothing ties it to the note above or below it.
+ */
+interface Props {
+  note: CollectionEntry<'notes'>;
+}
+
+const { note } = Astro.props;
+const { date, tags, title, pin, draft } = note.data;
+const anchor = `note-${note.id}`;
+
+/**
+ * Whether this note is long enough to be worth collapsing, judged at build
+ * time from the raw MDX length so no measuring script is needed. ~380
+ * characters is about where a note stops fitting in the clamped height.
+ *
+ * It is a heuristic on text, so a short note carrying a tall image will not be
+ * flagged; raise or lower the threshold to taste.
+ *
+ * Featured and pinned notes collapse like any other — a pin decides *where* a
+ * note sits, not how much room it may take.
+ */
+const COLLAPSE_OVER_CHARS = 380;
+const isLong = (note.body?.length ?? 0) > COLLAPSE_OVER_CHARS;
+const toggleId = `${anchor}-expand`;
+---
+<article
+  class="note"
+  id={anchor}
+  data-entry
+  data-tags={tags.join('|')}
+  data-month={monthKey(date)}
+  data-pin={pin}
+>
+  <Image class="note-avatar" src={avatar} alt="" width={80} height={80} loading="lazy" />
+
+  <div class="note-main">
+    {/* The badge sits on its own line. Inline with the byline it pushed the
+        date onto a second row in the narrow feed column, which left the "·"
+        separator dangling at the end of the first. */}
+    {pin && (
+      <p class="note-pin-line">
+        <span class="note-pin">
+          <svg class="note-pin-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M6.3 1.6h3.4l-.5 1 .9 3.2 2.1 1.9c.4.4.1 1.1-.5 1.1H8.8l-.3 5.3c0 .4-.6.4-.6 0L7.6 8.8H4.9c-.6 0-.9-.7-.5-1.1l2.1-1.9.9-3.2-.5-1Z"
+              fill="currentColor"
+            />
+          </svg>
+          {/* Different words, not just different colours, so the tier is
+              clear to a screen reader too. */}
+          {pin === 'featured' ? 'Featured' : 'Pinned'}
+        </span>
+      </p>
+    )}
+
+    <div class="note-byline">
+      <span class="note-author">{SITE_NAME}</span>
+      <span class="note-dot" aria-hidden="true">·</span>
+      <a class="note-date" href={`#${anchor}`}>{formatDate(date)}</a>
+      {draft && <span class="note-flag">Draft</span>}
+    </div>
+
+    {title && <p class="note-title">{title}</p>}
+
+    {/* A checkbox rather than a script, so the expander still works if the
+        page's JavaScript never runs. It only has an effect on narrow screens;
+        the stylesheet ignores it above the feed's breakpoint. */}
+    {isLong && (
+      <input type="checkbox" id={toggleId} class="note-expand visually-hidden" />
+    )}
+
+    <div class="prose note-body" data-clamp={isLong ? '' : undefined}>
+      <slot />
+    </div>
+
+    {isLong && (
+      <label class="note-more" for={toggleId}>
+        <span class="note-more-open">Show more</span>
+        <span class="note-more-close">Show less</span>
+      </label>
+    )}
+
+    {tags.length > 0 && (
+      <div class="note-tags">{tags.map((tag) => <Tag label={tag} />)}</div>
+    )}
+  </div>
+</article>
+
+<style>
+  /* A note is one row of the notes feed. The panel it lives in supplies the
+     frame and the dividers between rows, so the note itself is just padding —
+     no border or background of its own to fight the panel's. */
+  .note {
+    display: flex;
+    gap: 0.7rem;
+    padding: 0.95rem 1rem;
+    background: var(--color-bg);
+  }
+
+  /* --- pins ---
+     `featured` is the one standout: tinted, with a thick accent edge and a
+     filled badge. `pinned` is clearly pinned but does not compete with it — a
+     thin edge and an outline badge, no fill. */
+
+  .note[data-pin='featured'] {
+    background: var(--color-accent-soft);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  .note[data-pin='pinned'] {
+    box-shadow: inset 2px 0 0 var(--color-accent-border);
+  }
+
+  .note-pin-line {
+    margin: 0 0 0.3rem;
+    line-height: 1;
+  }
+
+  .note-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.2em 0.55em 0.2em 0.45em;
+  }
+
+  .note-pin-icon {
+    width: 0.85em;
+    height: 0.85em;
+    flex-shrink: 0;
+  }
+
+  .note[data-pin='featured'] .note-pin {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  .note[data-pin='pinned'] .note-pin {
+    border: 1px solid var(--color-accent-border);
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  /* A featured note gets a touch more presence in the body copy too. */
+  .note[data-pin='featured'] .note-title { font-size: 1.1rem; }
+
+  .note-avatar {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--color-border);
+  }
+
+  .note-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .note-byline {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.35rem;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    margin-bottom: 0.35rem;
+  }
+
+  .note-author {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .note-date {
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  .note-date:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .note-date { font-variant-numeric: tabular-nums; }
+
+  .note-dot { color: var(--color-text-muted); }
+
+  .note-flag {
+    padding: 0.05em 0.5em;
+    border: 1px solid var(--color-accent-border);
+    border-radius: 999px;
+    color: var(--color-accent);
+    font-size: 0.7rem;
+    letter-spacing: 0.03em;
+  }
+
+  .note-title {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1.02rem;
+    line-height: 1.3;
+  }
+
+  /* The feed column is narrow, so notes run a notch smaller than body text. */
+  .note-body {
+    font-size: 0.93rem;
+    line-height: 1.6;
+  }
+
+  .note-body :global(> :first-child) { margin-top: 0; }
+  .note-body :global(> :last-child) { margin-bottom: 0; }
+
+  /* Headings inside a note stay modest — a note that needs a real heading
+     hierarchy has outgrown being a note. */
+  .note-body :global(h2),
+  .note-body :global(h3) {
+    font-size: 1.05rem;
+    margin-top: 1.2em;
+  }
+
+  .note-body :global(figure),
+  .note-body :global(.md-image) {
+    width: 100%;
+    margin: 0.9em 0;
+  }
+
+  /* There is no wider column to break out of inside the feed. */
+  .note-body :global(.post-figure[data-bleed]) {
+    width: 100%;
+    margin-left: 0;
+    transform: none;
+  }
+
+  /* A display equation can be wider than the feed column; let it scroll
+     rather than overflow the panel. */
+  .note-body :global(.katex-display) {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .note-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.7rem;
+  }
+
+  /* --- "show more" ---
+     A long note arrives collapsed to a peek with a fade, at every width. On a
+     phone that stops one note pushing the rest of the page out of reach; in
+     the desktop panel it means several notes are in view at once instead of
+     one filling the whole frame. Either way the reader opens it in place.
+
+     The clamp is a little shallower in the panel, since the column is narrow
+     enough that the same text runs to more lines there. */
+
+  .note-body[data-clamp] {
+    max-height: 11rem;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+  }
+
+  @media (min-width: 1000px) {
+    .note-body[data-clamp] { max-height: 9rem; }
+  }
+
+  /* Opened: drop both the height cap and the fade. */
+  .note-expand:checked ~ .note-body[data-clamp] {
+    max-height: none;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .note-more {
+    display: inline-block;
+    margin-top: 0.55rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--color-accent);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .note-more:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+  .note-expand:checked ~ .note-more .note-more-open { display: none; }
+  .note-expand:not(:checked) ~ .note-more .note-more-close { display: none; }
+
+  /* The checkbox is visually hidden but still focusable, so the label has to
+     carry the focus ring for keyboard users. */
+  .note-expand:focus-visible ~ .note-more {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+
+  /* Landing on a note's permalink gives it a brief, quiet highlight. A pinned
+     note is already tinted, so it is left alone. */
+  .note:target:not([data-pin]) {
+    animation: note-flash 1.8s ease-out;
+  }
+
+  @keyframes note-flash {
+    from { background: var(--color-accent-soft); }
+    to { background: var(--color-bg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .note:target:not([data-pin]) { animation: none; }
+  }
+</style>

@@ -1,0 +1,32 @@
+---
+# EXAMPLE — a "slightly larger" note: several paragraphs, a formula, a box.
+# `draft: true` keeps it out of the built site. Delete this file once you have
+# real notes of your own.
+title: 'On benchmark saturation'
+date: 2026-12-02
+tags: ['AI']
+pin: featured
+draft: true
+---
+
+Every benchmark has a half-life. A model clears it, the number goes in a table,
+and within a year the task tells you nothing about which model to actually use.
+
+What I keep coming back to is that the useful signal was never the score — it
+was the *gap* between the score and the score on a perturbed copy of the same
+task. Call it
+
+$$
+\Delta = \text{Acc}(D) - \text{Acc}(D')
+$$
+
+where $D'$ is $D$ with the surface form changed and the reasoning untouched. A
+model that has learned the task has a small $\Delta$. A model that has learned
+the dataset does not.
+
+<Box type="insight" title="The part I find interesting">
+Nobody reports $\Delta$, because it makes your model look worse and costs twice
+the compute to measure.
+</Box>
+
+Not a fully formed thought yet. Might turn into a post.

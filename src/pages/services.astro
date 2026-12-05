@@ -1,0 +1,1300 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Tag from '../components/Tag.astro';
+import profilePhoto from '../assets/profile.png';
+import { SOCIAL_LINKS } from '../data/site';
+import { services, TOPMATE, CHANNEL_VIDEOS } from '../data/services';
+
+// Only entries with a video id can be shown as players.
+const videos = CHANNEL_VIDEOS.filter((v): v is { id: string; title: string } => Boolean(v.id));
+
+// Rounded to one decimal, so float arithmetic doesn't leak "98.00000000000001%".
+const ratingPercent =
+  Math.round((TOPMATE.rating / TOPMATE.ratingOutOf) * 1000) / 10;
+
+const testimonials = (await getCollection('testimonials')).sort(
+  (a, b) => a.data.order - b.data.order
+);
+---
+<BaseLayout
+  title="Services"
+  description="1:1 mentoring over Topmate — GATE mentorship, AI engineering guidance, and resume reviews — plus Bruteforce on YouTube."
+>
+  <section class="page-head">
+    <div class="container">
+      <h1>Services</h1>
+      <p class="page-lede">
+        I mentor one-on-one on GATE preparation, breaking into applied AI, and the interview
+        process in between — and teach the same things publicly on YouTube.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">Book a session</h2>
+        <p class="section-note">1:1 time, booked through Topmate.</p>
+      </div>
+      <div class="section-body">
+        <div class="booking">
+          <div class="booking-id">
+            <span class="booking-avatar">
+              <Image
+                src={profilePhoto}
+                alt={`Portrait of ${TOPMATE.name}`}
+                width={176}
+                height={201}
+                densities={[1, 2]}
+                loading="lazy"
+                class="booking-avatar-img"
+              />
+            </span>
+            <div class="booking-name">
+              <p class="booking-title">{TOPMATE.name}</p>
+              <p class="booking-role">{TOPMATE.role}</p>
+            </div>
+
+            <div class="rating-block">
+              <div
+                class="rating"
+                role="img"
+                aria-label={`Rated ${TOPMATE.rating} out of ${TOPMATE.ratingOutOf}`}
+              >
+                <span class="stars" aria-hidden="true">
+                  <span class="stars-track">★★★★★</span>
+                  <span class="stars-fill" style={`width: ${ratingPercent}%`}>★★★★★</span>
+                </span>
+                <span class="rating-value" aria-hidden="true">{TOPMATE.rating}</span>
+              </div>
+              <p class="rating-caption">average rating</p>
+            </div>
+          </div>
+
+          <p class="booking-copy">
+            Book a slot and we'll talk through whatever you're stuck on — preparation, projects,
+            interviews, or which direction to take next.
+          </p>
+
+          <div class="booking-topics">
+            <p class="booking-topics-label">Usually booked for</p>
+            <div class="booking-topics-list">
+              {TOPMATE.topics.map((topic) => <Tag label={topic} />)}
+            </div>
+          </div>
+
+          <div class="booking-foot">
+            <dl class="metrics">
+              {TOPMATE.metrics.map((m) => (
+                <div class="metric">
+                  <dt class="metric-value">{m.value}</dt>
+                  <dd class="metric-label">{m.label}</dd>
+                </div>
+              ))}
+            </dl>
+            <div class="booking-cta">
+              <a class="btn" href={TOPMATE.href} target="_blank" rel="noopener noreferrer">
+                Book a session
+              </a>
+              <p class="booking-handle">{TOPMATE.handle}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">Featured services</h2>
+        <p class="section-note">Packages available on Topmate.</p>
+      </div>
+      <div class="section-body section-body-wide">
+        <ul class="service-grid">
+          {services.map((s, i) => (
+            <li class="service-card">
+              <p class="service-index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</p>
+              <h3>{s.title}</h3>
+              <p class="service-summary">{s.summary}</p>
+              <ul class="includes">
+                {s.includes.map((item) => (
+                  <li>
+                    <svg class="check" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M3.5 8.5l3 3 6-7" />
+                    </svg>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <a class="btn service-cta" href={s.href} target="_blank" rel="noopener noreferrer">
+                {s.cta}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  {testimonials.length > 0 && (
+    <section class="section">
+      <div class="container section-grid">
+        <div class="section-head">
+          <h2 class="section-label">What people say</h2>
+          <p class="section-note">From past Topmate sessions.</p>
+        </div>
+        <div class="section-body">
+          <div class="carousel" data-autoplay="5000">
+            {/* One oversized quote mark for the whole section, sitting behind
+                the text — the quotes scroll past it rather than each carrying
+                their own. */}
+            <span class="quote-glyph" aria-hidden="true">&ldquo;</span>
+
+            <div
+              id="testimonial-carousel"
+              class="carousel-viewport"
+              tabindex="0"
+              role="group"
+              aria-label="Testimonials — swipe, or use the buttons below"
+            >
+              <ul class="carousel-track">
+                {testimonials.map((t) => (
+                  <li class="quote-card">
+                    <blockquote>{t.data.quote}</blockquote>
+                    <div class="quote-by">
+                      <span class="quote-rule" aria-hidden="true"></span>
+                      <span class="quote-name">{t.data.name}</span>
+                      {t.data.role && <span class="quote-role">{t.data.role}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div class="carousel-foot">
+              <div class="dots" role="group" aria-label="Choose a testimonial">
+                {testimonials.map((t, i) => (
+                  <button
+                    type="button"
+                    class="dot"
+                    data-dot={i}
+                    aria-controls="testimonial-carousel"
+                    aria-label={`Show testimonial from ${t.data.name}`}
+                    aria-current={i === 0 ? 'true' : undefined}
+                  ></button>
+                ))}
+              </div>
+              <p class="quote-counter" aria-hidden="true">
+                <span id="quote-index">01</span> / {String(testimonials.length).padStart(2, '0')}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+  <section class="section">
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">YouTube</h2>
+        <p class="section-note">Bruteforce — my channel on CS, GATE, and AI.</p>
+      </div>
+      <div class="section-body">
+        <div class="channel">
+          <div class="channel-top">
+            <svg class="yt-logo" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#ff0000"
+                d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8z"
+              />
+              <path fill="#fff" d="M9.6 15.6V8.4l6.2 3.6-6.2 3.6z" />
+            </svg>
+            <div class="channel-id">
+              <h3>Bruteforce</h3>
+              <p class="channel-handle">@bruteforce_cse &middot; YouTube</p>
+            </div>
+            <a class="btn btn-subscribe" href={SOCIAL_LINKS.youtube} target="_blank" rel="noopener noreferrer">
+              Subscribe
+            </a>
+          </div>
+
+          <p class="channel-copy">
+            Computer science, GATE preparation, and getting into research and AI — the things I
+            wish someone had explained to me.
+          </p>
+
+          {videos.length > 0 && (
+            <ul class="reel">
+              {videos.map((v, i) => (
+                <li class="tile">
+                  {/* A real link, so it still works without JS; the script below
+                      upgrades it to play inline. No third-party iframe loads
+                      until someone actually clicks. */}
+                  <a
+                    class="tile-trigger"
+                    href={`https://www.youtube.com/watch?v=${v.id}`}
+                    data-video-id={v.id}
+                    data-video-title={v.title}
+                    aria-label={`Play: ${v.title}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      src={`https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg`}
+                      data-fallback={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`}
+                      alt=""
+                      width={i === 0 ? 1280 : 640}
+                      height={i === 0 ? 720 : 360}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span class="tile-play" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M9 7.5v9l7.5-4.5z" /></svg>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-head {
+    padding: clamp(3rem, 6vw, 4.5rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  }
+
+  .page-head h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(2.2rem, 5vw, 3.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .page-lede {
+    max-width: 36rem;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+
+  .section {
+    padding: 0 0 clamp(3rem, 5vw, 4.5rem);
+  }
+
+  .section > .container {
+    padding-top: clamp(3rem, 5vw, 4.5rem);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .section-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: 1.5rem 4rem;
+    align-items: start;
+  }
+
+  .section-label {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text-muted);
+    line-height: 1.9;
+  }
+
+  .section-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  .section-body {
+    max-width: 44rem;
+  }
+
+  .body-copy {
+    margin: 0;
+    font-size: 0.99rem;
+    color: var(--color-text-muted);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.1rem;
+  }
+
+  /* ---------- YouTube channel card ---------- */
+
+  .channel {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+  }
+
+  .channel-top {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .yt-logo {
+    width: 34px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .channel-id {
+    margin-right: auto;
+    min-width: 0;
+  }
+
+  .channel-id h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    line-height: 1.2;
+  }
+
+  .channel-handle {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  /* Red-tinted rather than solid YouTube red — recognisable, not shouting. */
+  .btn.btn-subscribe {
+    flex-shrink: 0;
+    background: color-mix(in srgb, #ff0000 8%, transparent);
+    border-color: color-mix(in srgb, #ff0000 32%, var(--color-border));
+    color: #c00;
+  }
+
+  .btn.btn-subscribe:hover {
+    border-color: color-mix(in srgb, #ff0000 65%, var(--color-border));
+  }
+
+  :global(:root[data-theme='dark']) .btn.btn-subscribe {
+    color: #ff6b6b;
+  }
+
+  .channel-copy {
+    margin: 1.1rem 0 0;
+    font-size: 0.97rem;
+    color: var(--color-text-muted);
+  }
+
+  /* ---------- Video reel ----------
+     One feature tile beside two stacked ones. The feature has no aspect-ratio
+     of its own: it spans both rows and stretches to whatever height the two
+     small 16:9 tiles add up to, with the image cropping to fit. */
+  .reel {
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 1.1rem 0 0;
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    grid-template-columns: 1.75fr 1fr;
+    gap: 0.6rem;
+  }
+
+  .tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: #0b0b0c;
+    min-height: 0;
+  }
+
+  .tile:first-child {
+    grid-row: span 2;
+  }
+
+  .tile:not(:first-child) {
+    aspect-ratio: 16 / 9;
+  }
+
+  .tile-trigger {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+
+  .tile-trigger img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 400ms ease, opacity var(--transition-fast);
+  }
+
+  .tile-trigger:hover img {
+    transform: scale(1.04);
+    opacity: 0.8;
+  }
+
+  .tile-trigger:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  /* Our own play control rather than YouTube's — a thin ring that fills red. */
+  .tile-play {
+    position: absolute;
+    inset: auto auto 0.6rem 0.6rem;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    background: rgba(10, 10, 12, 0.45);
+    backdrop-filter: blur(4px);
+    transition: background var(--transition-fast), border-color var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .tile:first-child .tile-play {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .tile-play svg {
+    width: 60%;
+    height: 60%;
+    fill: #fff;
+    /* Nudge right to optically centre the triangle in the circle. */
+    margin-left: 2px;
+  }
+
+  .tile-trigger:hover .tile-play,
+  .tile-trigger:focus-visible .tile-play {
+    background: #ff0000;
+    border-color: #ff0000;
+    transform: scale(1.06);
+  }
+
+  /* Once clicked, the tile holds the real player. The iframe is created at
+     runtime, so it carries no scope attribute — :global() is required here or
+     Astro's scoping would stop this rule from ever matching, leaving the
+     player at the browser's default 300x150. */
+  .tile :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile-trigger img,
+    .tile-play {
+      transition: none;
+    }
+
+    .tile-trigger:hover img {
+      transform: none;
+    }
+  }
+
+  /* ---------- Topmate booking panel ---------- */
+
+  /* Lifted off the page, unlike the plain channel card above, so the booking
+     offer carries a little more weight. */
+  .booking {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    padding: 1.6rem 1.75rem;
+  }
+
+  .booking-id {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  /* The portrait is a mid-shot, so the circle zooms in on the face rather than
+     showing a tiny figure. Origin is the face, which sits high in the frame. */
+  .booking-avatar {
+    display: block;
+    width: 4.5rem;
+    height: 4.5rem;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--color-bg-elevated);
+  }
+
+  .booking-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.85);
+    transform-origin: 50% 24%;
+  }
+
+  .booking-name {
+    margin-right: auto;
+    min-width: 0;
+  }
+
+  .booking-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1.35rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  .booking-role {
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  /* Rating: a muted five-star track with a clipped gold overlay on top, so
+     4.9/5 shows as a genuinely partial fifth star. */
+  .rating-block {
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .rating {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0.45rem;
+  }
+
+  .rating-caption {
+    margin: 0.2rem 0 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .stars {
+    position: relative;
+    display: inline-block;
+    font-size: 1.05rem;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  .stars-track {
+    color: var(--color-border);
+  }
+
+  .stars-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    overflow: hidden;
+    white-space: nowrap;
+    color: #e8a700;
+  }
+
+  .rating-value {
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1.15rem;
+    font-variant-numeric: lining-nums;
+  }
+
+  .booking-topics {
+    margin-top: 1.25rem;
+  }
+
+  .booking-topics-label {
+    margin: 0 0 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .booking-topics-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  /* The shared .tag sits on --color-tag-bg, which is too close to the panel's
+     elevated background — lift the chips back onto the page colour. */
+  .booking-topics-list :global(.tag) {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+  }
+
+  .booking-copy {
+    margin: 1.15rem 0 0;
+    font-size: 0.97rem;
+    color: var(--color-text-muted);
+  }
+
+  .booking-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.75rem;
+    margin: 0;
+  }
+
+  .metric-value {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 1.5rem;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums;
+  }
+
+  .metric-label {
+    margin: 0.1rem 0 0;
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+  }
+
+  .booking-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+  }
+
+  .booking-handle {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+  }
+
+  /* ---------- Services ----------
+     Deliberately unlike the booking panel above: a grid of outlined cards on
+     the page colour, rather than one filled panel. */
+  .section-body-wide {
+    max-width: none;
+  }
+
+  /* Flex rather than grid, so a short final row centres instead of leaving a
+     hole on the right. Cards grow to fill a row but never below ~14.5rem, so
+     three sit across at full width and wrap tidily beyond that. */
+  .service-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .service-card {
+    display: flex;
+    flex-direction: column;
+    /* Exactly one third of the row minus the two gaps, and no grow — so cards
+       in a short final row stay the same width as the full rows above rather
+       than stretching. min-width forces a wrap before they get too narrow. */
+    flex: 0 1 calc((100% - 2rem) / 3);
+    min-width: 14.5rem;
+    padding: 1.4rem 1.4rem 1.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .service-card:hover {
+    border-color: var(--color-accent-border);
+    box-shadow: 0 6px 20px var(--color-shadow);
+  }
+
+  .service-index {
+    margin: 0 0 0.75rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--color-border);
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 0.95rem;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--color-accent);
+    font-variant-numeric: lining-nums;
+  }
+
+  .service-card h3 {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+
+  .service-summary {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  .includes {
+    list-style: none;
+    margin: 1rem 0 1.5rem;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .includes li {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+  }
+
+  .check {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    /* Nudged to sit on the first line's optical centre. */
+    margin-top: 0.2em;
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Pinned to the bottom so the three buttons line up across uneven cards. */
+  .service-cta {
+    margin-top: auto;
+    justify-content: center;
+  }
+
+  /* ---------- Testimonial carousel ----------
+     No card: the quote sits straight on the page as a pull-quote, under one
+     oversized quote mark. */
+  .carousel {
+    position: relative;
+  }
+
+  /* Stacked layout (no side gutter): the mark sits in its own space above the
+     quote. The box is deliberately shorter than the glyph's line box and
+     clipped, because the ink of a quote mark occupies only the top of the em —
+     reserving the full line height would leave a large gap. */
+  .quote-glyph {
+    display: block;
+    overflow: hidden;
+    height: 2.1rem;
+    margin-left: -0.15rem;
+    font-family: var(--font-display);
+    font-size: 4.5rem;
+    line-height: 1;
+    color: var(--color-accent);
+    opacity: 0.16;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Once there is a gutter beside the text, the mark hangs in it alongside the
+     first line rather than sitting over the words. The fixed width plus
+     right-alignment keeps it clear of the text whatever the glyph's own side
+     bearings are.
+
+     901px, not 900px: `.section-grid` stacks at `max-width: 900px`, which is
+     inclusive — at exactly 900px both would apply and the mark would hang off
+     the left edge of a single-column layout. */
+  @media (min-width: 901px) {
+    .quote-glyph {
+      position: absolute;
+      top: -0.95rem;
+      left: -3.9rem;
+      width: 3.2rem;
+      height: auto;
+      overflow: visible;
+      margin-left: 0;
+      text-align: right;
+      font-size: 5.5rem;
+    }
+  }
+
+  /* One quote at a time, with dots underneath — as on the previous site. */
+  .carousel-viewport {
+    /* Above the glyph, which is absolutely positioned and would otherwise
+       paint over the text. */
+    position: relative;
+    z-index: 1;
+    overflow-x: auto;
+    /* Height is set per-slide by the script, so the panel is only as tall as
+       the quote on screen instead of as tall as the longest one. */
+    overflow-y: hidden;
+    transition: height 280ms ease;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .carousel-viewport::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Inset ring: padding here would make scroll-snap rest at a non-zero
+     scrollLeft, which would throw off the active-slide calculation. */
+  .carousel-viewport:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .carousel-track {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    /* Not stretched: each card keeps its own height so the script can size the
+       viewport to the active one. */
+    align-items: flex-start;
+  }
+
+  .quote-card {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    /* Right inset keeps the longest quote from running to the very edge. */
+    padding: 0 1.5rem 0 0;
+  }
+
+  .carousel-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .quote-counter {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: var(--font-display-weight);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    font-variant-numeric: lining-nums;
+  }
+
+  .quote-counter #quote-index {
+    color: var(--color-text);
+  }
+
+  .dots {
+    display: flex;
+    gap: 0.15rem;
+    margin-left: -0.5rem;
+  }
+
+  /* The visible dot is 7px, but the button itself is 24px so it is reliably
+     tappable on a phone (WCAG 2.5.8 target size). */
+  .dot {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  .dot::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-border);
+    transition: background var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .dot:hover::after {
+    background: var(--color-text-muted);
+  }
+
+  .dot[aria-current='true']::after {
+    background: var(--color-accent);
+    transform: scale(1.3);
+  }
+
+  .dot:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .carousel-viewport {
+      transition: none;
+    }
+
+    .dot::after {
+      transition: none;
+    }
+  }
+
+  /* Set in the display serif at reading size — a quotation, not body copy.
+     Weight 300, not the inherited 400: Fraunces is dense enough that its
+     regular weight reads as bold at this size. */
+  .quote-card blockquote {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: clamp(1.05rem, 1.5vw, 1.2rem);
+    line-height: 1.6;
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+
+  .quote-by {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.6rem;
+    margin-top: 1.25rem;
+  }
+
+  /* Short accent rule in place of an em dash. */
+  .quote-rule {
+    width: 1.5rem;
+    height: 2px;
+    flex-shrink: 0;
+    background: var(--color-accent);
+  }
+
+  .quote-name {
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .quote-role {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  @media (max-width: 900px) {
+    .section-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page-head {
+      padding: 2.25rem 0 2rem;
+    }
+
+    .section {
+      padding-bottom: 2.5rem;
+    }
+
+    .section > .container {
+      padding-top: 2.5rem;
+    }
+
+    .section-grid {
+      gap: 0.7rem;
+    }
+
+    .booking {
+      padding: 1.15rem;
+    }
+
+    /* Rating drops under the name, and the CTA goes full width. */
+    .booking-id {
+      flex-wrap: wrap;
+      gap: 0.75rem 0.9rem;
+    }
+
+    .booking-name {
+      margin-right: 0;
+    }
+
+    .booking-avatar {
+      width: 3.75rem;
+      height: 3.75rem;
+    }
+
+    .booking-title {
+      font-size: 1.2rem;
+    }
+
+    .rating-block {
+      text-align: left;
+    }
+
+    .rating {
+      justify-content: flex-start;
+    }
+
+    .metric-value {
+      font-size: 1.3rem;
+    }
+
+    .booking-foot {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1.1rem;
+    }
+
+    .metrics {
+      gap: 1.5rem;
+    }
+
+    .booking-cta {
+      align-items: stretch;
+    }
+
+    .booking-cta .btn {
+      justify-content: center;
+    }
+
+    .booking-handle {
+      text-align: center;
+    }
+
+    /* Full width on phones, rather than a narrow card with wide margins. */
+    .service-card {
+      flex-basis: 100%;
+      min-width: 0;
+      padding: 1.2rem;
+    }
+
+    .body-copy,
+    .channel-copy {
+      font-size: 0.95rem;
+    }
+
+    .quote-glyph {
+      height: 1.8rem;
+      font-size: 3.9rem;
+    }
+
+    .quote-card {
+      padding-right: 0;
+    }
+
+    .channel {
+      padding: 1.15rem;
+    }
+
+    /* Single column on phones: the feature tile stops spanning rows. */
+    .reel {
+      grid-template-columns: 1fr;
+    }
+
+    .tile:first-child {
+      grid-row: auto;
+      aspect-ratio: 16 / 9;
+    }
+
+    .tile:first-child .tile-play {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+
+    /* The subscribe button drops below the channel name on narrow screens —
+       full width there, so it reads as a deliberate action rather than a
+       stranded chip. */
+    .channel-top {
+      flex-wrap: wrap;
+      gap: 0.85rem;
+    }
+
+    .channel-id {
+      margin-right: 0;
+    }
+
+    .btn.btn-subscribe {
+      flex-basis: 100%;
+      justify-content: center;
+    }
+  }
+</style>
+
+<script>
+  // Swap maxresdefault for hqdefault when a video has no max-res thumbnail.
+  for (const img of document.querySelectorAll<HTMLImageElement>('.tile-trigger img[data-fallback]')) {
+    img.addEventListener(
+      'error',
+      () => {
+        const fallback = img.dataset.fallback;
+        if (fallback && img.src !== fallback) img.src = fallback;
+      },
+      { once: true }
+    );
+  }
+
+  // Click-to-play: replace the facade with the real player, so no third-party
+  // iframe (and no YouTube cookie) loads until the visitor asks for it.
+  for (const trigger of document.querySelectorAll<HTMLAnchorElement>('.tile-trigger')) {
+    trigger.addEventListener('click', (event) => {
+      // Let modified clicks (new tab, etc.) and non-primary buttons through.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      const { videoId, videoTitle } = trigger.dataset;
+      const tile = trigger.closest('.tile');
+      if (!videoId || !tile) return;
+
+      event.preventDefault();
+
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
+      iframe.title = videoTitle ?? 'YouTube video player';
+      iframe.allow =
+        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.allowFullscreen = true;
+      tile.replaceChildren(iframe);
+      iframe.focus();
+    });
+  }
+</script>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.carousel');
+  const viewport = document.getElementById('testimonial-carousel');
+
+  if (root && viewport) {
+    const slides = Array.from(viewport.querySelectorAll<HTMLElement>('.quote-card'));
+    const dots = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dot]'));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const interval = Number(root.dataset.autoplay) || 5000;
+
+    let current = 0;
+    let timer: number | null = null;
+    // Set once the visitor drives the carousel themselves; autoplay then stops
+    // for good rather than yanking the slide out from under them.
+    let userEngaged = false;
+
+    const goTo = (index: number, smooth = true) => {
+      current = (index + slides.length) % slides.length;
+      viewport.scrollTo({
+        left: slides[current].offsetLeft - slides[0].offsetLeft,
+        behavior: smooth && !reduceMotion.matches ? 'smooth' : 'auto',
+      });
+    };
+
+    const counter = document.getElementById('quote-index');
+
+    const markActive = (index: number) => {
+      dots.forEach((dot, i) =>
+        i === index
+          ? dot.setAttribute('aria-current', 'true')
+          : dot.removeAttribute('aria-current')
+      );
+      if (counter) counter.textContent = String(index + 1).padStart(2, '0');
+    };
+
+    // Collapse the panel to the height of the quote being shown. Without this
+    // every slide is as tall as the longest testimonial, which leaves a large
+    // void under the short ones — very visible on a phone.
+    const syncHeight = (index: number) => {
+      const slide = slides[index];
+      if (slide) viewport.style.height = `${slide.offsetHeight}px`;
+    };
+
+    const stop = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const start = () => {
+      // WCAG 2.2.2: no auto-advance for reduced-motion users, and none once
+      // the visitor has taken control.
+      if (reduceMotion.matches || userEngaged || timer !== null) return;
+      timer = window.setInterval(() => goTo(current + 1), interval);
+    };
+
+    dots.forEach((dot, i) =>
+      dot.addEventListener('click', () => {
+        userEngaged = true;
+        stop();
+        goTo(i);
+      })
+    );
+
+    // Keep the dots in step with manual swipes and keyboard scrolling.
+    let frame: number | null = null;
+    viewport.addEventListener(
+      'scroll',
+      () => {
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          const origin = slides[0].offsetLeft;
+          const nearest = slides.reduce(
+            (best, slide, i) =>
+              Math.abs(slide.offsetLeft - origin - viewport.scrollLeft) <
+              Math.abs(slides[best].offsetLeft - origin - viewport.scrollLeft)
+                ? i
+                : best,
+            0
+          );
+          current = nearest;
+          markActive(nearest);
+          syncHeight(nearest);
+        });
+      },
+      { passive: true }
+    );
+
+    // Pause while being read or interacted with.
+    root.addEventListener('mouseenter', stop);
+    root.addEventListener('mouseleave', start);
+    root.addEventListener('focusin', stop);
+    root.addEventListener('focusout', start);
+    viewport.addEventListener('pointerdown', () => {
+      userEngaged = true;
+      stop();
+    });
+    document.addEventListener('visibilitychange', () =>
+      document.hidden ? stop() : start()
+    );
+
+    markActive(0);
+    syncHeight(0);
+
+    // The first measurement can happen before the display font loads; Fraunces
+    // is larger than the fallback, so the quote reflows taller afterwards and
+    // `overflow-y: hidden` would crop the attribution line. Observing the track
+    // catches that, plus any later reflow (resize, zoom, text scaling).
+    const track = viewport.querySelector('.carousel-track');
+    if (track) new ResizeObserver(() => syncHeight(current)).observe(track);
+
+    start();
+  }
+</script>

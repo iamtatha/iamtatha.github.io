@@ -1,0 +1,141 @@
+.prose {
+  font-size: 1.05rem;
+}
+
+.prose h2 {
+  margin-top: 2em;
+}
+
+.prose h3 {
+  margin-top: 1.6em;
+}
+
+.prose img {
+  border-radius: var(--radius);
+  margin: 1.8em 0;
+}
+
+.prose figure {
+  margin: 1.8em 0;
+}
+
+.prose figcaption {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  text-align: center;
+  margin-top: 0.5em;
+}
+
+.prose blockquote {
+  margin: 1.5em 0;
+  padding-left: 1.2em;
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.prose pre {
+  padding: 1em 1.2em;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+}
+
+.prose code {
+  font-size: 0.9em;
+}
+
+.prose :not(pre) > code {
+  background: var(--color-tag-bg);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+}
+
+.prose .katex { font-size: 1.05em; }
+
+.prose .katex-display {
+  overflow-x: auto;
+  padding: 0.5em 0;
+}
+
+/* `==highlighted text==` in markdown, via the remark-highlight plugin. */
+.prose mark {
+  background: var(--color-mark-bg);
+  color: inherit;
+  padding: 0.08em 0.2em;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+
+.prose li {
+  margin-bottom: 0.35em;
+}
+
+.prose li > ul,
+.prose li > ol {
+  margin-top: 0.35em;
+}
+
+.prose table {
+  width: 100%;
+  margin: 1.8em 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.prose th,
+.prose td {
+  padding: 0.55em 0.8em;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose thead th {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.prose hr {
+  margin: 2.5em 0;
+}
+
+/* Footnotes, from markdown's `[^1]` syntax. */
+.prose .footnotes {
+  margin-top: 3em;
+  padding-top: 1.2em;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.prose .footnotes h2 {
+  font-size: 1rem;
+  margin: 0 0 0.6em;
+}
+
+.prose [data-footnote-ref] {
+  text-decoration: none;
+  font-size: 0.8em;
+  vertical-align: super;
+  padding: 0 0.1em;
+}
+
+.prose kbd {
+  font-family: ui-monospace, monospace;
+  font-size: 0.82em;
+  padding: 0.12em 0.4em;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--color-bg-elevated);
+}

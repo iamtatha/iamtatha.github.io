@@ -1,0 +1,86 @@
+---
+import katex from 'katex';
+
+/**
+ * A display equation with an optional label, box, and equation number.
+ *
+ *   <Formula tex="c_i = \sum_{j=1}^{T_x} \alpha_{ij} h_j" />
+ *   <Formula tex="w_{ij} = \frac{\exp(q_i k_j)}{\sum_k \exp(q_i k_k)}"
+ *            label="Attention weights" boxed number="1" />
+ *
+ * For an ordinary equation mid-paragraph, plain `$$ ... $$` in markdown is
+ * less to type and renders identically — use this when you want the label,
+ * the box, or a number. LaTeX goes in the `tex` attribute verbatim: MDX does
+ * not process backslash escapes in attribute strings, so `\frac` stays `\frac`.
+ */
+interface Props {
+  tex: string;
+  label?: string;
+  boxed?: boolean;
+  number?: string | number;
+}
+
+const { tex, label, boxed = false, number } = Astro.props;
+
+// Rendered at build time, so posts ship no math JavaScript.
+const html = katex.renderToString(tex, {
+  displayMode: true,
+  throwOnError: false,
+  strict: false,
+  output: 'html',
+});
+---
+<div class="formula" data-boxed={boxed ? '' : undefined}>
+  {label && <p class="formula-label">{label}</p>}
+  <div class="formula-row">
+    <div class="formula-body" set:html={html} />
+    {number !== undefined && <span class="formula-number">({number})</span>}
+  </div>
+</div>
+
+<style>
+  .formula {
+    margin: 1.6em 0;
+  }
+
+  .formula[data-boxed] {
+    padding: 0.9rem 1.2rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+  }
+
+  .formula-label {
+    margin: 0 0 0.2em;
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .formula-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .formula-body {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  /* KaTeX adds its own display margins; the wrapper already spaces the block. */
+  .formula-body :global(.katex-display) {
+    margin: 0;
+    padding: 0.2em 0;
+  }
+
+  .formula-number {
+    flex-shrink: 0;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -1,0 +1,46 @@
+# Travel dispatches — the second gallery on /gallery/.
+#
+# Everything here is placeholder: swap `place`, `region`, `date`, `note` and the
+# image for a real trip, and delete the ones you do not need. Drop photos into
+# `src/content/travel/images/` (they are optimised at build time).
+#
+# To make a dispatch a clip, add `clip:` — either a file you put under
+# `public/travel/clips/` or a YouTube/Vimeo share link:
+#
+#   clip: /travel/clips/spiti.mp4
+#   clip: https://www.youtube.com/watch?v=xxxxxxxxxxx
+#
+# `image` stays the still shown on the card, so pick a good frame for it.
+
+- id: dispatch-one
+  place: Somewhere Worth Going
+  region: A state, a country
+  date: Month, Year
+  note: >-
+    The note on the back of the card. A couple of lines about the light, the
+    food, or the bus that never came.
+  stamp: SWG
+  order: 1
+  image: ./images/dispatch-1.svg
+
+- id: dispatch-two
+  place: A Second Stop
+  region: Further along
+  date: Month, Year
+  note: >-
+    Dispatches read best short — one thing you noticed that a photo cannot
+    carry on its own.
+  order: 2
+  image: ./images/dispatch-2.svg
+
+- id: dispatch-three
+  place: A Clip From The Road
+  region: Replace this one
+  date: Month, Year
+  note: >-
+    A dispatch with a clip plays video instead of opening a still. This one
+    points at the sample file in public/travel/clips — swap it for yours.
+  stamp: CLIP
+  clip: /travel/clips/sample-clip.mp4
+  order: 3
+  image: ./images/dispatch-3.svg

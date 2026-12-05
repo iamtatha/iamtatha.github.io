@@ -1,0 +1,51 @@
+name: 📝 New note
+description: Post a note to the blog page. Publishes itself, then closes.
+title: 'Note'
+labels: ['note']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write the note and submit — a workflow turns it into a file, commits it,
+        and redeploys the site. It usually takes a couple of minutes.
+
+        Markdown works, including `**bold**`, `[links](url)`, `==highlight==`,
+        `$math$`, and `<Box>`. Photos can be dropped straight into the Note
+        field; they get copied into the repo.
+
+  - type: textarea
+    id: note
+    attributes:
+      label: Note
+      description: The note itself. One line or several paragraphs.
+      placeholder: Spent the afternoon reading about speculative decoding…
+    validations:
+      required: true
+
+  - type: input
+    id: title
+    attributes:
+      label: Title
+      description: Optional lead-in line. Leave empty for a plain note.
+      placeholder: On benchmark saturation
+
+  - type: input
+    id: tags
+    attributes:
+      label: Tags
+      description: Optional, comma separated.
+      placeholder: AI, notes
+
+  - type: dropdown
+    id: pin
+    attributes:
+      label: Pin
+      description: >-
+        Pinning holds the note at the top of the feed and shows it on the home
+        page. Each level has one slot — claiming it releases the note that held
+        it before, so this can never break the build.
+      options:
+        - 'None'
+        - 'Pinned — the quieter pin'
+        - 'Featured — the one standout'
+      default: 0

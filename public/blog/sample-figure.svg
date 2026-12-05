@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-label="Placeholder figure">
+  <rect width="900" height="520" fill="#f4f1ea"/>
+  <g stroke="#cfc8b8" stroke-width="2" fill="none">
+    <path d="M90 440H830"/>
+    <path d="M90 440V70"/>
+    <path d="M90 380 220 300 350 330 480 210 610 240 740 120 830 95" stroke="#7a94c4" stroke-width="4"/>
+  </g>
+  <text x="450" y="486" font-family="Inter, sans-serif" font-size="22" fill="#6b6559" text-anchor="middle">
+    public/blog/sample-figure.svg — drop your own images here
+  </text>
+</svg>

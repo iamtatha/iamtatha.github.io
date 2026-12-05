@@ -1,0 +1,67 @@
+---
+/**
+ * A responsive YouTube or Vimeo embed.
+ *
+ *   <Video url="https://www.youtube.com/watch?v=rBCqOTEfxvg" caption="Talk" />
+ *
+ * Paste any normal watch/share link — the embed URL is derived from it.
+ */
+interface Props {
+  url: string;
+  caption?: string;
+  title?: string;
+}
+
+const { url, caption, title = 'Embedded video' } = Astro.props;
+
+function toEmbedUrl(raw: string): string {
+  const youtube = raw.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/);
+  if (youtube) return `https://www.youtube-nocookie.com/embed/${youtube[1]}`;
+
+  const vimeo = raw.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`;
+
+  // Already an embed URL, or some other provider — pass it through.
+  return raw;
+}
+---
+<figure class="post-video">
+  <div class="post-video-frame">
+    <iframe
+      src={toEmbedUrl(url)}
+      title={title}
+      loading="lazy"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+    />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .post-video {
+    margin: 1.8em 0;
+  }
+
+  .post-video-frame {
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--color-bg-elevated);
+  }
+
+  .post-video-frame iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  .post-video figcaption {
+    margin-top: 0.6em;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+</style>

@@ -1,0 +1,33 @@
+# Quotes carried over verbatim from the previous site's "What People Say" slider.
+# Reviewers' own wording, spelling and punctuation are preserved exactly —
+# including "Tatagatha" in Ayush's and the missing space in Srinjoy's "do.He".
+- id: nafeea
+  name: "Nafeea"
+  role: "AI Developer"
+  order: 1
+  quote: "Tathagata's ability to clarify complex concepts was remarkable. He was kind, patient, and deeply understanding, and he made sure every detail was addressed with great care. His supportive and thoughtful approach made a significant impact, and I truly appreciated how amazing he was during our conversation."
+- id: bhavya-chawda
+  name: "Bhavya Chawda"
+  role: "GATE 2025 Ranker"
+  order: 2
+  quote: "I was very confused about my career path, but he helped me clear all my doubts with great patience and clarity. He is polite, humble, and extremely knowledgeable. He provided in-depth strategies for GATE preparation and guided me on the best approach to follow. I felt fully satisfied with his answers, as he explained everything in detail. He is also very comfortable to talk to, making it easy to discuss any doubts without hesitation. I am truly grateful for this session and appreciate his support…. I really loved the session ….Highly recommended!"
+- id: shreyas-shetty
+  name: "Shreyas Shetty"
+  role: "GATE 2025, AIR 36"
+  order: 3
+  quote: "Got to clear my doubts regarding preparation and the nuances of GATE. Tathagata was very patient and humble in clearing my doubts & we spent some extra time talking about IIT Bombay as well."
+- id: navya-reddy
+  name: "Navya Reddy P"
+  role: "GATE 2025 Ranker"
+  order: 4
+  quote: "Firstly thank you so much for your time Tathagata and also thanks for spending extra minutes. It was a great experience speaking with Tathagata, he clearly explained me how I have to study and how I have to manage and plan things, and I was lacking clarity about my career so he gave me clarity about how I should think and decide about it. The session was very helpful to me."
+- id: ayush
+  name: "Ayush"
+  role: "Data Scientist"
+  order: 5
+  quote: "Tatagatha's insights were really helpful I was confused on how to make things work together on data science and mern stack. Thanks a lot Tatagatha."
+- id: srinjoy-das
+  name: "Srinjoy Das"
+  role: "Software Developer"
+  order: 6
+  quote: "Very friendly and he also gave me career specific tips on what to do and what not to do.He is just like an elder brother."

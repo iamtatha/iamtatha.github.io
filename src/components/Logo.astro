@@ -1,0 +1,37 @@
+---
+import { Image } from 'astro:assets';
+import monogram from '../assets/monogram.png';
+
+interface Props {
+  /** Rendered height in px. Width follows the artwork's own proportions. */
+  height?: number;
+}
+
+const { height = 30 } = Astro.props;
+const width = Math.round((height * monogram.width) / monogram.height);
+---
+<Image
+  src={monogram}
+  alt=""
+  width={width}
+  height={height}
+  densities={[1, 2]}
+  loading="eager"
+  class="logo-mark"
+  aria-hidden="true"
+/>
+
+<style>
+  .logo-mark {
+    display: block;
+    flex-shrink: 0;
+    height: auto;
+  }
+
+  /* The artwork is pure white, which already suits the dark theme. On a light
+     page it is inverted to black — hence "opposite" in each theme. Inverting
+     only affects RGB, so the transparent background stays transparent. */
+  :global(:root[data-theme='light']) .logo-mark {
+    filter: invert(1);
+  }
+</style>

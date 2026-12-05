@@ -1,0 +1,119 @@
+name: Publish note from issue
+
+# Lets a note be posted from a phone: open a "📝 New note" issue in the GitHub
+# app, and this turns it into a file in src/content/notes/, commits it, and
+# kicks off a deploy.
+#
+# `labeled` is deliberately not a trigger. The issue template applies the
+# `note` label at creation, so GitHub can fire `opened` and `labeled` for the
+# same new issue — acting on both would publish it twice.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write # commit the note
+  issues: write # comment on, label, and close the issue
+  actions: write # dispatch the deploy workflow (see the last step)
+
+# One at a time, so two notes posted in quick succession cannot race each
+# other's commit. Never cancel — a cancelled run would drop someone's note.
+concurrency:
+  group: publish-note
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Only the repo owner can publish. Without this, anyone on GitHub could
+    # open an issue and put text on the site.
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'note')
+    runs-on: ubuntu-latest
+
+    steps:
+      # The event payload is a snapshot from when the issue changed, so it
+      # cannot be trusted to say whether the note has since been published.
+      # Ask for the live labels instead — together with the concurrency group,
+      # that is what stops a second run publishing a duplicate.
+      - name: Check it is not already published
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          labels=$(gh issue view "${{ github.event.issue.number }}" \
+            --repo "${{ github.repository }}" --json labels \
+            --jq '.labels[].name')
+          if grep -qx published <<< "$labels"; then
+            echo "Already published — nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.guard.outputs.skip == 'false'
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        if: steps.guard.outputs.skip == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the note file
+        id: note
+        if: steps.guard.outputs.skip == 'false'
+        run: node scripts/note-from-issue.mjs >> "$GITHUB_OUTPUT"
+
+      # Catches a note whose markup breaks the site *before* it is committed,
+      # so main is never left red.
+      - name: Verify the site still builds
+        if: steps.guard.outputs.skip == 'false'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Commit
+        if: steps.guard.outputs.skip == 'false'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add src/content/notes
+          # Only exists when the note carried a photo.
+          if [ -d public/blog/notes ]; then git add public/blog/notes; fi
+
+          git commit -m "Add note: ${{ steps.note.outputs.slug }}" \
+                     -m "From #${{ github.event.issue.number }}"
+
+          # Someone may have pushed while the build ran.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Close the issue
+        if: steps.guard.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue edit "${{ github.event.issue.number }}" --add-label published
+          gh issue comment "${{ github.event.issue.number }}" \
+            --body "Published as \`${{ steps.note.outputs.path }}\`. The site is redeploying now."
+          gh issue close "${{ github.event.issue.number }}"
+
+      # A push made with GITHUB_TOKEN does not trigger other workflows, so the
+      # deploy has to be asked for explicitly or the note would sit in the repo
+      # without ever reaching the site.
+      - name: Deploy
+        if: steps.guard.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
+
+      - name: Report a failure on the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment "${{ github.event.issue.number }}" \
+            --body "Could not publish this note — see [the run log](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Fix the note and edit this issue to retry."

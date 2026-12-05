@@ -1,0 +1,292 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import Tag from '../components/Tag.astro';
+import { formatDate, readingTime } from '../lib/blog';
+import '../styles/prose.css';
+import 'katex/dist/katex.min.css';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+  headings: MarkdownHeading[];
+  prev?: { id: string; title: string };
+  next?: { id: string; title: string };
+}
+
+const { post, headings, prev, next } = Astro.props;
+const { title, description, date, tags, author, cover, draft } = post.data;
+
+const minutes = post.data.readTime ?? readingTime(post.body);
+
+// Only h2s go in the contents list — h3s would make it noisy — and a list of
+// one or two entries isn't worth the space. `footnote-label` is the heading
+// markdown generates above the footnotes, which isn't a section of the post.
+const toc = post.data.toc
+  ? headings.filter((h) => h.depth === 2 && h.slug !== 'footnote-label')
+  : [];
+const showToc = toc.length >= 3;
+---
+<BaseLayout title={title} description={description} image={cover?.src}>
+  <div class="post-shell" data-with-toc={showToc ? '' : undefined}>
+    <article class="post">
+      <a class="post-back" href="/blog/">&larr; All posts</a>
+
+      <header class="post-header">
+        <h1>{title}</h1>
+        <p class="post-lede">{description}</p>
+        <div class="post-meta">
+          <span>{formatDate(date)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{minutes} min read</span>
+          <span aria-hidden="true">·</span>
+          <span>{author}</span>
+          {draft && <span class="post-draft">Draft</span>}
+        </div>
+        {tags.length > 0 && (
+          <div class="post-tags">
+            {tags.map((tag) => <Tag label={tag} />)}
+          </div>
+        )}
+      </header>
+
+      {cover && (
+        <Image class="post-cover" src={cover} alt="" width={1200} height={630} loading="eager" />
+      )}
+
+      {showToc && (
+        <details class="toc-inline">
+          <summary>Contents</summary>
+          <ol>
+            {toc.map((heading) => (
+              <li><a href={`#${heading.slug}`}>{heading.text}</a></li>
+            ))}
+          </ol>
+        </details>
+      )}
+
+      <div class="prose">
+        <slot />
+      </div>
+
+      {(prev || next) && (
+        <nav class="post-nav" aria-label="More posts">
+          {next && (
+            <a class="post-nav-link" href={`/blog/${next.id}/`}>
+              <span class="post-nav-label">Newer</span>
+              <span>{next.title}</span>
+            </a>
+          )}
+          {prev && (
+            <a class="post-nav-link post-nav-prev" href={`/blog/${prev.id}/`}>
+              <span class="post-nav-label">Older</span>
+              <span>{prev.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
+    </article>
+
+    {showToc && (
+      <aside class="toc" aria-label="Table of contents">
+        <p class="toc-title">Contents</p>
+        <ol>
+          {toc.map((heading) => (
+            <li><a href={`#${heading.slug}`}>{heading.text}</a></li>
+          ))}
+        </ol>
+      </aside>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .post-shell {
+    width: 100%;
+    max-width: var(--max-width-wide);
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3rem;
+  }
+
+  /* The text column is kept centred on the page, even with the contents
+     sidebar showing — that is what lets a `width="bleed"` figure widen
+     symmetrically about the page centre without ever running off an edge. */
+
+  .post {
+    width: 100%;
+    max-width: var(--max-width-prose);
+    margin: 0 auto;
+    min-width: 0;
+  }
+
+  .post-back {
+    display: inline-block;
+    margin-bottom: 1.5rem;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  .post-back:hover { color: var(--color-accent); }
+
+  .post-header {
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .post-header h1 { margin-bottom: 0.4em; }
+
+  .post-lede {
+    font-size: 1.1rem;
+    color: var(--color-text-muted);
+    margin-bottom: 0.9rem;
+  }
+
+  .post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  .post-draft {
+    padding: 0.1em 0.5em;
+    border: 1px solid var(--color-accent-border);
+    border-radius: 999px;
+    color: var(--color-accent);
+    font-size: 0.75rem;
+  }
+
+  .post-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.9rem;
+  }
+
+  .post-cover {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    margin-bottom: 2rem;
+  }
+
+  /* --- table of contents --- */
+
+  .toc {
+    display: none;
+  }
+
+  .toc-inline {
+    margin-bottom: 2rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    font-size: 0.9rem;
+  }
+
+  .toc-inline summary {
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  .toc-inline ol,
+  .toc ol {
+    margin: 0.7rem 0 0;
+    padding-left: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .toc-inline a,
+  .toc a {
+    color: var(--color-text-muted);
+    text-decoration: none;
+    line-height: 1.4;
+  }
+
+  .toc-inline a:hover,
+  .toc a:hover { color: var(--color-accent); }
+
+  .toc-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  /* Wide screens get the contents parked beside the text instead. An empty
+     column mirrors the sidebar on the left so the text stays page-centred. */
+  @media (min-width: 1100px) {
+    .post-shell[data-with-toc] {
+      max-width: 78rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, var(--max-width-prose)) minmax(0, 1fr);
+      column-gap: 2.5rem;
+    }
+
+    .post-shell[data-with-toc] .post { grid-column: 2; }
+    .post-shell[data-with-toc] .toc { grid-column: 3; }
+
+    .post-shell[data-with-toc] .toc {
+      display: block;
+      position: sticky;
+      top: 5rem;
+      align-self: start;
+      font-size: 0.85rem;
+      padding-top: 4.2rem;
+    }
+
+    .post-shell[data-with-toc] .toc-inline { display: none; }
+  }
+
+  /* --- prev / next --- */
+
+  .post-nav {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 3.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .post-nav-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    text-decoration: none;
+    font-size: 0.95rem;
+    transition: border-color var(--transition-fast);
+  }
+
+  .post-nav-link:hover { border-color: var(--color-accent); }
+
+  .post-nav-prev { text-align: right; }
+
+  .post-nav-label {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  @media (min-width: 640px) {
+    .post-nav { grid-template-columns: 1fr 1fr; }
+    .post-nav-link:only-child { grid-column: span 2; }
+  }
+</style>

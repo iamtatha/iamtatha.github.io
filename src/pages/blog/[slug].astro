@@ -1,0 +1,26 @@
+---
+import { getCollection, render } from 'astro:content';
+import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
+import { blogComponents } from '../../components/blog/components';
+import { sortedPosts } from '../../lib/blog';
+
+export async function getStaticPaths() {
+  const posts = sortedPosts(await getCollection('blog'));
+
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      // The list runs newest-first, so the *next* entry is the older post.
+      next: posts[index - 1] && { id: posts[index - 1].id, title: posts[index - 1].data.title },
+      prev: posts[index + 1] && { id: posts[index + 1].id, title: posts[index + 1].data.title },
+    },
+  }));
+}
+
+const { post, prev, next } = Astro.props;
+const { Content, headings } = await render(post);
+---
+<BlogPostLayout post={post} headings={headings} prev={prev} next={next}>
+  <Content components={blogComponents} />
+</BlogPostLayout>

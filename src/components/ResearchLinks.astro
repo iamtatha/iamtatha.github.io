@@ -1,0 +1,49 @@
+---
+interface Props {
+  links: {
+    paper?: string;
+    doi?: string;
+    researchgate?: string;
+    presentation?: string;
+    poster?: string;
+    code?: string;
+  };
+}
+
+const { links } = Astro.props;
+
+// The previous site labelled the primary link "Read Paper" even when it pointed
+// at a DOI, so fall back to the DOI for that slot and only show a separate
+// "DOI" button when both exist.
+const primary = links.paper ?? links.doi;
+
+const actions = [
+  { label: 'Read Paper', href: primary },
+  { label: 'DOI', href: links.paper && links.doi ? links.doi : undefined },
+  { label: 'View Presentation', href: links.presentation },
+  { label: 'View Poster', href: links.poster },
+  { label: 'View Code', href: links.code },
+  { label: 'ResearchGate', href: links.researchgate },
+].filter((a): a is { label: string; href: string } => Boolean(a.href));
+---
+{actions.length > 0 && (
+  <div class="research-actions">
+    {actions.map((a, i) => (
+      <a
+        class={i === 0 ? 'btn' : 'btn btn-quiet'}
+        href={a.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >{a.label}</a>
+    ))}
+  </div>
+)}
+
+<style>
+  .research-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+  }
+</style>

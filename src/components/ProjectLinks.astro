@@ -1,0 +1,42 @@
+---
+interface Props {
+  links: {
+    repo?: string;
+    demo?: string;
+    paper?: string;
+    docs?: string;
+  };
+}
+
+const { links } = Astro.props;
+
+// Action labels carried over from the previous site. Order is deliberate:
+// the paper outranks the code, which outranks supporting material.
+const actions = [
+  { label: 'Read Paper', href: links.paper },
+  { label: 'View Code', href: links.repo },
+  { label: 'Documentation', href: links.docs },
+  { label: 'Visit Webpage', href: links.demo },
+].filter((a): a is { label: string; href: string } => Boolean(a.href));
+---
+{actions.length > 0 && (
+  <div class="project-actions">
+    {actions.map((a, i) => (
+      <a
+        class={i === 0 ? 'btn' : 'btn btn-quiet'}
+        href={a.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >{a.label}</a>
+    ))}
+  </div>
+)}
+
+<style>
+  .project-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+  }
+</style>

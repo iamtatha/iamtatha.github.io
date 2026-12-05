@@ -1,0 +1,108 @@
+# The professional gallery mosaic.
+#
+# No size or shape field: the mosaic is laid out in CSS columns and each photo
+# keeps its own aspect ratio, so the stagger comes from the photographs
+# themselves. `category` is one of iit / research / honours / other.
+#
+# `date` is `YYYY-MM`. The mosaic runs newest first and anything without a date
+# sorts to the back, so the eight marked DATE NEEDED below are sitting at the
+# end until they get one. They are blank rather than guessed — only the four
+# dates here could actually be evidenced:
+#
+#   traditional-day   EXIF DateTime on the original file (2023:03:11)
+#   iitb-cse-2024     original filename, 20240825_172120.jpg
+#   convocation-iitb  "August, 2024" on the previous version of this page
+#   mood-indigo       the mural in the shot reads "52", and Mood Indigo's
+#                     52nd edition was December 2022 — worth a check
+#
+# `order` is only a tie-breaker, for photos sharing a month or both undated.
+
+- id: convocation-iitb
+  caption: Convocated, IIT Bombay
+  category: iit
+  date: 2024-08
+  order: 1
+  image: ./images/convocation-iitb.jpg
+
+- id: iitb-cse-2024
+  caption: IITB CSE 2024
+  note: Getting convocated with the whole batch
+  category: iit
+  date: 2024-08
+  order: 2
+  image: ./images/iitb-cse-2024.jpg
+
+- id: traditional-day
+  caption: Traditional Day
+  note: CSE, IIT Bombay
+  category: iit
+  date: 2023-03
+  order: 3
+  image: ./images/traditional-day.jpg
+
+- id: mood-indigo
+  caption: Mood Indigo
+  note: The heart of IIT Bombay, and Asia's largest cultural fest
+  category: iit
+  date: 2022-12
+  order: 4
+  image: ./images/mood-indigo.jpg
+
+# --- DATE NEEDED (add `date: YYYY-MM` and these move into place) ------------
+
+# The research entry for this one puts the Frontiers in Modern Physics
+# conference in 2020, so the year is known — only the month is missing.
+- id: first-poster-talk
+  caption: My First Poster Talk
+  note: Presenting my first paper at Frontier's Conference
+  category: research
+  order: 90
+  image: ./images/first-poster-talk.jpg
+
+- id: gate-rank-honour
+  caption: Honoured for GATE Rank
+  note: A moment with Balakrishna Sir
+  category: honours
+  order: 91
+  image: ./images/gate-rank-honour.jpg
+
+- id: cire-kolkata
+  caption: CIRE, Kolkata
+  note: Team of excellent researchers I worked with
+  category: research
+  order: 92
+  image: ./images/cire-kolkata.jpg
+
+- id: meeting-cnr-rao
+  caption: Meeting Prof. C.N.R. Rao
+  category: honours
+  order: 93
+  image: ./images/meeting-cnr-rao.jpg
+
+- id: jbnsts-award
+  caption: JBNSTS Award
+  note: Jagadis Bose National Science Talent Search
+  category: honours
+  order: 94
+  image: ./images/jbnsts-award.jpg
+
+- id: gc-cricket-h14
+  caption: GC Cricket Match, H14
+  note: Hostel 14, General Championship
+  category: iit
+  order: 95
+  image: ./images/gc-cricket-h14.jpg
+
+- id: lecture-hall
+  caption: Lecture Hall
+  note: Where most of the two years went
+  category: iit
+  order: 96
+  image: ./images/lecture-hall.jpg
+
+- id: stargazing
+  caption: Stargazing
+  note: A clear night and a borrowed telescope
+  category: other
+  order: 97
+  image: ./images/stargazing.jpg

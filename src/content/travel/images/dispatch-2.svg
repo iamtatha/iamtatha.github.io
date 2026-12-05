@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000">
+  <rect width="1400" height="1000" fill="#e7e0d6"/>
+  <rect y="620" width="1400" height="380" fill="#c9b79c"/>
+  <path d="M0 620 Q 350 560 700 620 T 1400 620 L1400 700 Q 1050 760 700 700 T 0 700 Z" fill="#a8cbd6"/>
+  <circle cx="300" cy="250" r="64" fill="#efc98f"/>
+  <path d="M980 620 L1060 420 L1140 620 Z" fill="#8a7a62"/>
+  <text x="700" y="150" font-family="Inter, sans-serif" font-size="46" font-weight="600" fill="#5a4a33" text-anchor="middle">Dispatch 2</text>
+  <text x="700" y="210" font-family="Inter, sans-serif" font-size="30" fill="#6d5c43" text-anchor="middle">replace with a travel photo</text>
+</svg>

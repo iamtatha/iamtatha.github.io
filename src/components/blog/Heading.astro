@@ -1,0 +1,42 @@
+---
+/**
+ * Section headings get a quiet "#" link on hover so readers can grab a
+ * permalink to any part of a long post. Astro already slugs heading ids, so
+ * authors just write `## Scene 2` as usual.
+ */
+interface Props {
+  level: 2 | 3;
+  id?: string;
+}
+
+const { level, id } = Astro.props;
+const Tag = `h${level}` as 'h2' | 'h3';
+---
+<Tag id={id} class="post-heading">
+  <slot />
+  {id && (
+    <a class="heading-anchor" href={`#${id}`} aria-label="Link to this section">#</a>
+  )}
+</Tag>
+
+<style>
+  .post-heading {
+    position: relative;
+    scroll-margin-top: 5rem;
+  }
+
+  .heading-anchor {
+    margin-left: 0.4em;
+    font-family: var(--font-body);
+    font-weight: 400;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+
+  .post-heading:hover .heading-anchor,
+  .heading-anchor:focus-visible {
+    opacity: 1;
+  }
+</style>
