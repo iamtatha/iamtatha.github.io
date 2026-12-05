@@ -32,6 +32,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The old site served the same PDF at both /resume.pdf and /Resume.pdf.
+      # macOS is case-insensitive so public/ can only hold one of the two
+      # names, but GitHub Pages is case-sensitive — so the second casing is
+      # created here, on Linux, to keep both old URLs working.
+      - name: Restore capitalised Resume.pdf URL
+        run: cp dist/resume.pdf "dist/Resume.pdf"
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

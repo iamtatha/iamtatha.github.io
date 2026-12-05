@@ -9,31 +9,40 @@ import rehypeKatex from 'rehype-katex';
 import remarkHighlight from './src/plugins/remark-highlight.mjs';
 import remarkUnwrapImages from './src/plugins/remark-unwrap-images.mjs';
 
-// TODO: replace with your real GitHub Pages URL once the repo exists —
-// e.g. 'https://yourhandle.github.io' for the <username>.github.io repo
-// (serves at the domain root, no `base` needed — all links in this project
-// assume root deployment). If you deploy as a project page under a
-// subpath instead, you'll need to set `base` AND prefix every internal
-// link/asset path with it, since Astro does not rewrite hardcoded hrefs.
-const SITE_URL = 'https://example.github.io';
+// Served from the iamtatha.github.io repo, so this sits at the domain root and
+// needs no `base`. Feeds the sitemap, the RSS feed, and the canonical/OG tags.
+// If this ever moves to a project page under a subpath, `base` must be set AND
+// every hardcoded internal link prefixed — Astro does not rewrite them.
+const SITE_URL = 'https://iamtatha.github.io';
 
 // https://astro.build/config
 export default defineConfig({
   site: SITE_URL,
-  // The Experience page was previously served at /academics/ and briefly at
-  // /resume/. On a static build each of these emits a small HTML page that
-  // redirects, so old links and open tabs keep working.
+  // Each entry emits a small HTML page that redirects, so old links keep
+  // working. Two groups:
+  //   - the previous site's flat .html URLs, which were live at this domain
+  //     and may be linked from LinkedIn, papers, YouTube descriptions, etc.
+  //     Note academics.html lands on /experience/, since that page was renamed.
+  //   - /academics/ and /resume/, this site's own earlier names for it.
+  // This site's own earlier names for the Experience page. Only the
+  // trailing-slash form: declaring both '/academics' and '/academics/' is a
+  // route collision (a hard error in a future Astro), and GitHub Pages
+  // resolves the slashless form to the directory itself.
+  //
+  // The *previous* site's flat `.html` URLs are NOT handled here — Astro's
+  // default build format turns every route into a directory, so '/projects.html'
+  // would emit dist/projects.html/index.html, which Pages will not serve for a
+  // request to /projects.html. Those live as real files in public/ instead.
   redirects: {
-    '/academics': '/experience/',
     '/academics/': '/experience/',
-    '/resume': '/experience/',
     '/resume/': '/experience/',
   },
   integrations: [
     mdx(),
     // Redirect stubs are not content, so keep them out of the sitemap.
     sitemap({
-      filter: (page) => !/\/(academics|resume)\/?$/.test(new URL(page).pathname),
+      filter: (page) =>
+        !/(\.html$|\/(academics|resume)\/?$)/.test(new URL(page).pathname),
     }),
   ],
   markdown: {
