@@ -1,8 +1,8 @@
 name: Publish note from issue
 
-# Lets a note be posted from a phone: open a "📝 New note" issue in the GitHub
-# app, and this turns it into a file in src/content/notes/, commits it, and
-# kicks off a deploy.
+# Lets a note be posted *and edited* from a phone: open a "📝 New note" issue
+# in the GitHub app and this writes it into src/content/notes/, commits, and
+# deploys. Edit that same issue later and it rewrites the note in place.
 #
 # `labeled` is deliberately not a trigger. The issue template applies the
 # `note` label at creation, so GitHub can fire `opened` and `labeled` for the
@@ -25,57 +25,74 @@ concurrency:
 jobs:
   publish:
     # Only the repo owner can publish. Without this, anyone on GitHub could
-    # open an issue and put text on the site.
-    if: >-
-      github.event.issue.user.login == github.repository_owner &&
-      contains(github.event.issue.labels.*.name, 'note')
+    # open an issue and put text on the site. This is the one check that has to
+    # live at job level — everything else is decided in the first step, where
+    # it can be reasoned about and logged.
+    if: github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
 
     steps:
-      # The event payload is a snapshot from when the issue changed, so it
-      # cannot be trusted to say whether the note has since been published.
-      # Ask for the live labels instead — together with the concurrency group,
-      # that is what stops a second run publishing a duplicate.
-      - name: Check it is not already published
-        id: guard
+      # Deliberately does *not* require the `note` label. GitHub only applies a
+      # template's `labels:` if that label already exists in the repository —
+      # it will not create one — so the very first note issue arrives unlabelled
+      # and a label-gated job silently skips. The form's own "### Note" heading
+      # is the reliable marker, so that is what is matched on.
+      - name: Is this a note issue, and is it new or an edit?
+        id: triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          if ! grep -qx '### Note' <<< "$BODY"; then
+            echo "Not a note issue (no '### Note' section) — nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      # Created here rather than assumed to exist, so a fresh repo works and
+      # the `--add-label` further down cannot fail on a missing label.
+      - name: Ensure the labels exist
+        if: steps.triage.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          labels=$(gh issue view "${{ github.event.issue.number }}" \
-            --repo "${{ github.repository }}" --json labels \
-            --jq '.labels[].name')
-          if grep -qx published <<< "$labels"; then
-            echo "Already published — nothing to do."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          gh label create note --color 0E8A16 \
+            --description "Posted to the blog as a note" --force
+          gh label create published --color 5319E7 \
+            --description "This note is live on the site" --force
+          gh issue edit "${{ github.event.issue.number }}" --add-label note
 
       - name: Checkout
-        if: steps.guard.outputs.skip == 'false'
+        if: steps.triage.outputs.skip == 'false'
         uses: actions/checkout@v4
 
       - name: Setup Node
-        if: steps.guard.outputs.skip == 'false'
+        if: steps.triage.outputs.skip == 'false'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Build the note file
+      # Writes a new note, or rewrites the one this issue produced before —
+      # the script decides which by looking for its own `issue:` field in the
+      # existing notes, and reports back as `mode`.
+      - name: Write the note file
         id: note
-        if: steps.guard.outputs.skip == 'false'
+        if: steps.triage.outputs.skip == 'false'
         run: node scripts/note-from-issue.mjs >> "$GITHUB_OUTPUT"
 
       # Catches a note whose markup breaks the site *before* it is committed,
       # so main is never left red.
       - name: Verify the site still builds
-        if: steps.guard.outputs.skip == 'false'
+        if: steps.triage.outputs.skip == 'false'
         run: |
           npm ci
           npm run build
 
       - name: Commit
-        if: steps.guard.outputs.skip == 'false'
+        id: commit
+        if: steps.triage.outputs.skip == 'false'
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -84,28 +101,47 @@ jobs:
           # Only exists when the note carried a photo.
           if [ -d public/blog/notes ]; then git add public/blog/notes; fi
 
-          git commit -m "Add note: ${{ steps.note.outputs.slug }}" \
+          # An edit that changed nothing leaves the tree clean. That is not a
+          # failure, so stop quietly rather than erroring on an empty commit.
+          if git diff --cached --quiet; then
+            echo "No change to commit."
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          verb=$([ "${{ steps.note.outputs.mode }}" = "update" ] && echo Update || echo Add)
+          git commit -m "$verb note: ${{ steps.note.outputs.slug }}" \
                      -m "From #${{ github.event.issue.number }}"
 
           # Someone may have pushed while the build ran.
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "committed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Close the issue
-        if: steps.guard.outputs.skip == 'false'
+      # On a first post the issue is closed and labelled. On an edit it is
+      # already both, so it only gets a note that the change went out.
+      - name: Report back on the issue
+        if: steps.triage.outputs.skip == 'false' && steps.commit.outputs.committed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          PATH_: ${{ steps.note.outputs.path }}
         run: |
-          gh issue edit "${{ github.event.issue.number }}" --add-label published
-          gh issue comment "${{ github.event.issue.number }}" \
-            --body "Published as \`${{ steps.note.outputs.path }}\`. The site is redeploying now."
-          gh issue close "${{ github.event.issue.number }}"
+          if [ "${{ steps.note.outputs.mode }}" = "update" ]; then
+            gh issue comment "$NUMBER" \
+              --body "Updated \`$PATH_\`. The site is redeploying now. Edit this issue again any time to change it."
+          else
+            gh issue edit "$NUMBER" --add-label published
+            gh issue comment "$NUMBER" \
+              --body "Published as \`$PATH_\`. The site is redeploying now. **Edit this issue to change the note** — it will be rewritten in place."
+            gh issue close "$NUMBER"
+          fi
 
       # A push made with GITHUB_TOKEN does not trigger other workflows, so the
       # deploy has to be asked for explicitly or the note would sit in the repo
       # without ever reaching the site.
       - name: Deploy
-        if: steps.guard.outputs.skip == 'false'
+        if: steps.triage.outputs.skip == 'false' && steps.commit.outputs.committed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"

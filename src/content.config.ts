@@ -56,6 +56,13 @@ const notes = defineCollection({
      * rather than silently diluting the first.
      */
     pin: z.enum(['featured', 'pinned']).optional(),
+    /**
+     * The GitHub issue this note was posted from, written by
+     * `scripts/note-from-issue.mjs`. It is the link that lets editing that
+     * issue later rewrite *this* file rather than add a second one. Absent on
+     * notes written by hand.
+     */
+    issue: z.number().optional(),
     draft: z.boolean().default(false),
   }),
 });

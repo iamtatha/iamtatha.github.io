@@ -134,6 +134,34 @@ async function uniqueFilename(dir, base) {
 }
 
 /**
+ * Finds the note a given issue already produced, by the `issue:` field written
+ * into its frontmatter. This is the link that makes editing possible: without
+ * it a second run has no way to know it is looking at an existing note and
+ * would write a duplicate alongside it.
+ *
+ * Returns `{ filename, date }` — the date is kept so that fixing a typo does
+ * not re-date the note or rename its file.
+ */
+async function findNoteForIssue(issueNumber) {
+  const files = (await readdir(NOTES_DIR)).filter(
+    (name) => name.endsWith('.mdx') && !name.startsWith('_')
+  );
+
+  for (const filename of files) {
+    const text = await readFile(path.join(NOTES_DIR, filename), 'utf8');
+    const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
+    if (!front) continue;
+
+    const issueMatch = /^issue:\s*(\d+)\s*$/m.exec(front);
+    if (Number(issueMatch?.[1]) !== issueNumber) continue;
+
+    return { filename, date: /^date:\s*(\S+)\s*$/m.exec(front)?.[1] };
+  }
+
+  return undefined;
+}
+
+/**
  * Pulls issue attachments into the repo so the published note does not depend
  * on GitHub's CDN staying reachable, and rewrites the URLs to the local copy.
  *
@@ -220,11 +248,16 @@ async function main() {
   const title = fields.Title?.trim() ?? '';
   const tags = parseTags(fields.Tags);
   const pin = parsePin(fields.Pin);
-  const date = isoDate(issue.created_at);
+
+  // Editing an issue rewrites the note it already produced, in place. Its date
+  // and filename are left alone — fixing a typo should not re-date a note or
+  // move its URL.
+  const existing = await findNoteForIssue(issue.number);
+  const date = existing?.date ?? isoDate(issue.created_at);
 
   // The slug reads better off a title; otherwise take the opening words.
   const slug = slugify(title || noteBody.split('\n')[0].split(/\s+/).slice(0, 7).join(' '));
-  const filename = await uniqueFilename(NOTES_DIR, `${date}-${slug}`);
+  const filename = existing?.filename ?? (await uniqueFilename(NOTES_DIR, `${date}-${slug}`));
   const stem = filename.replace(/\.mdx$/, '');
 
   const { body, saved } = await localiseImages(noteBody, stem, {});
@@ -236,14 +269,17 @@ async function main() {
     `date: ${date}`,
     ...(tags.length ? [`tags: [${tags.map(yamlString).join(', ')}]`] : []),
     ...(pin ? [`pin: ${pin}`] : []),
+    // The link back to the issue, so a later edit finds this file again.
+    `issue: ${issue.number}`,
     '---',
   ];
 
   const file = path.join(NOTES_DIR, filename);
   const contents = `${frontmatter.join('\n')}\n\n${body}\n`;
+  const mode = existing ? 'update' : 'create';
 
   if (dryRun) {
-    console.error(`--- would write ${file} ---\n${contents}`);
+    console.error(`--- would ${mode} ${file} ---\n${contents}`);
   } else {
     await writeFile(file, contents);
   }
@@ -253,6 +289,7 @@ async function main() {
 
   console.log(`path=${file}`);
   console.log(`slug=${stem}`);
+  console.log(`mode=${mode}`);
 }
 
 // Only run when invoked directly, so the helpers above stay importable in tests.

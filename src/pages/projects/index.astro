@@ -107,14 +107,13 @@ const attribution = (p: (typeof byOrder)[number]) =>
                   <h3 class="entry-title">{p.data.title}</h3>
                   <p class="entry-description">{p.data.description}</p>
 
-                  <div class="entry-foot">
-                    {p.data.tags.length > 0 && (
-                      <ul class="entry-tags">
-                        {p.data.tags.map((tag) => <li>{tag}</li>)}
-                      </ul>
-                    )}
-                    <ProjectLinks links={p.data.links} />
-                  </div>
+                  {/* Only rendered when there is something to link to, so an
+                      entry without links doesn't reserve the space. */}
+                  {Object.keys(p.data.links).length > 0 && (
+                    <div class="entry-foot">
+                      <ProjectLinks links={p.data.links} />
+                    </div>
+                  )}
                 </div>
               </li>
             ))}
@@ -277,34 +276,11 @@ const attribution = (p: (typeof byOrder)[number]) =>
     font-size: 0.94rem;
   }
 
-  /* Tags and links sit on the entry's bottom edge, so across a row of entries
-     of different lengths they still line up with each other. */
+  /* The links sit on the entry's bottom edge, so across a row of entries of
+     different lengths they still line up with each other. */
   .entry-foot {
     margin-top: auto;
-    padding-top: 1rem;
-  }
-
-  /* Tools as a quiet run of text divided by middots. On an unframed page a row
-     of filled chips would be the heaviest thing on it. */
-  .entry-tags {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.5rem;
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-  }
-
-  .entry-tags li + li::before {
-    content: '·';
-    margin-right: 0.5rem;
-    /* The hairline grey the rules are drawn in is too faint for a glyph this
-       small to register, so the divider is the muted ink held back instead. */
-    color: var(--color-text-muted);
-    opacity: 0.5;
+    padding-top: 0.9rem;
   }
 
   /* ---------- Lead entries ----------
@@ -330,10 +306,34 @@ const attribution = (p: (typeof byOrder)[number]) =>
     }
   }
 
+  /* ---------- Narrow screens ----------
+     Once the label column folds on top of the entries it is no longer held
+     apart from them by position, and the entries' own dates are set in the
+     same small letterspaced caps — so in muted grey the two read as the same
+     kind of line. The type stays as it is; the heading takes the accent
+     instead, over a short rule in the same colour that nothing else on the
+     page carries. The dates keep the plain ink, so the two no longer collide. */
   @media (max-width: 900px) {
     .section-grid {
       grid-template-columns: minmax(0, 1fr);
-      gap: 1rem;
+      gap: 1.5rem;
+    }
+
+    .section-head::before {
+      content: '';
+      display: block;
+      width: 2.25rem;
+      height: 2px;
+      margin-bottom: 0.9rem;
+      background: var(--color-accent);
+    }
+
+    .section-label {
+      color: var(--color-accent);
+    }
+
+    .section-note {
+      margin-top: 0.3rem;
     }
   }
 

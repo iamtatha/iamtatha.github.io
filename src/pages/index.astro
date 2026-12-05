@@ -53,7 +53,10 @@ const featured = [
     href: "/projects/",
     title: featuredProject.data.title,
     description: featuredProject.data.description,
-    meta: featuredProject.data.tags.slice(0, 2).join(" · "),
+    // When the project ran, not its tags: project tags are no longer shown
+    // anywhere in the UI, and this keeps the row in step with the two below,
+    // which carry an author list and a date.
+    meta: featuredProject.data.period,
   },
   latestResearch && {
     label: "Research",

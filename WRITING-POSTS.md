@@ -72,6 +72,9 @@ two minutes end to end.
 - **Photos**: drop them into the Note field. They're downloaded into
   `public/blog/notes/<slug>/` and the URLs rewritten, so the published note
   doesn't depend on GitHub's CDN.
+- **To change a note, edit the same issue.** It gets rewritten in place — the
+  date, filename, and URL stay put, so fixing a typo does not re-date it. The
+  link is an `issue:` field the script writes into the note's frontmatter.
 - `Title`, `Tags`, and `Pin` are optional fields on the form.
 - The note is dated when you opened the issue, not when the workflow ran.
 - Only **you** can do this — the workflow checks the issue author is the repo
@@ -108,6 +111,7 @@ embarrassingly simple once you see it.
 | `tags` | `[]` | Shown on the note (the page's filters apply to posts only) |
 | `title` | — | Optional lead-in line, for a note that needs a heading |
 | `pin` | — | `featured` or `pinned` — see [Pinning](#pinning) |
+| `issue` | — | Written automatically when posted from a phone; don't set it by hand |
 | `draft` | `false` | Visible in `npm run dev`, excluded from the built site |
 
 Notes take the full feature set below — math, `<Box>`, `<Figure>`,
