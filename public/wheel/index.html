@@ -13,6 +13,18 @@
   .presets { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:720px; margin-bottom:28px; }
   .presets button { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:7px 13px; font-size:.82rem; letter-spacing:.03em; cursor:pointer; transition:.2s; }
   .presets button:hover { color:var(--text); border-color:#3a4452; }
+  .presets .saved-wrap { display:inline-flex; }
+  .presets button.saved { color:#e3b778; border-color:rgba(227,183,120,.45); background:rgba(227,183,120,.06); border-radius:6px 0 0 6px; }
+  .presets button.saved:hover { border-color:#e3b778; color:#f1cf9b; }
+  .presets button.saved.active { color:#1a1308; background:#e3b778; border-color:#e3b778; }
+  .presets button.del { padding:7px 8px; border-radius:0 6px 6px 0; border-left:0; color:#a58a60; border-color:rgba(227,183,120,.45); }
+  .presets button.del:hover { color:#ef8a8a; border-color:#ef8a8a; }
+  .save-row { display:flex; gap:8px; margin-top:12px; }
+  .save-row input { flex:1; min-width:0; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; font-size:.85rem; outline:none; }
+  .save-row input:focus { border-color:#e3b778; }
+  .save-row button { background:transparent; color:#e3b778; border:1px solid rgba(227,183,120,.5); border-radius:6px; padding:8px 14px; font:inherit; font-size:.82rem; cursor:pointer; transition:.2s; }
+  .save-row button:hover { background:#e3b778; color:#1a1308; }
+  #saveMsg { font-size:.75rem; color:var(--muted); margin-top:6px; min-height:1em; }
   .presets .brk { flex-basis:100%; height:0; }
   .presets button.custom-btn { color:#0e1116; background:linear-gradient(135deg,#9fd3cb,#7fb7b0 55%,#8fb0d6); border-color:transparent; font-weight:600; margin-left:8px;
                                box-shadow:0 0 0 1px rgba(127,183,176,.35), 0 0 18px rgba(127,183,176,.25); }
@@ -54,6 +66,11 @@
     <label style="margin:0"><input type="checkbox" id="remove"> Remove winner after spin</label>
     <span id="count"></span>
   </div>
+  <div class="save-row">
+    <input id="wheelName" type="text" maxlength="30" placeholder="Name this wheel to save it">
+    <button id="saveBtn" type="button">Save wheel</button>
+  </div>
+  <div id="saveMsg"></div>
 </div>
 
 <script>
@@ -202,27 +219,84 @@ function updateCount() { countEl.textContent = items.length + " option" + (items
 
 function setItems(list) { items = list; updateCount(); draw(); }
 
-// presets
-Object.keys(PRESETS).forEach(name => {
+// ---- saved wheels (localStorage) ----
+const STORE = "wheel.saved.v1", LAST = "wheel.last.v1";
+const nameInput = document.getElementById("wheelName");
+const saveMsg = document.getElementById("saveMsg");
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem(STORE)) || []; } catch (e) {}
+const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); return true; } catch (e) { return false; } };
+const remember = () => { try { localStorage.setItem(LAST, JSON.stringify(current)); } catch (e) {} };
+
+let current = { type: "preset", name: Object.keys(PRESETS)[0] };
+try { const l = JSON.parse(localStorage.getItem(LAST)); if (l) current = l; } catch (e) {}
+
+function mkBtn(text, cls, onclick) {
   const b = document.createElement("button");
-  b.textContent = name;
-  if (name.includes("Custom")) b.classList.add("custom-btn");
-  b.onclick = () => {
-    if (spinning) return;
-    document.querySelectorAll(".presets button").forEach(x => x.classList.remove("active"));
-    b.classList.add("active");
-    resultEl.textContent = "";
-    textarea.value = PRESETS[name].join("\n");
-    setItems(PRESETS[name].slice());
-    if (name.includes("Custom")) textarea.focus();
-  };
-  if (name === "Travel destination") { const br = document.createElement("span"); br.className = "brk"; presetsEl.appendChild(br); }
-  presetsEl.appendChild(b);
+  b.textContent = text; b.type = "button";
+  if (cls) b.className = cls;
+  b.onclick = onclick;
+  return b;
+}
+
+function select(type, name, list) {
+  if (spinning) return;
+  current = { type, name };
+  remember();
+  resultEl.textContent = "";
+  textarea.value = list.join("\n");
+  nameInput.value = type === "saved" ? name : "";
+  saveMsg.textContent = "";
+  setItems(list.slice());
+  render();
+  if (type === "custom") textarea.focus();
+}
+
+function render() {
+  presetsEl.innerHTML = "";
+  const brk = () => { const br = document.createElement("span"); br.className = "brk"; presetsEl.appendChild(br); };
+  Object.keys(PRESETS).forEach(name => {
+    if (name.includes("Custom")) return;
+    if (name === "Travel destination") brk();
+    const on = current.type === "preset" && current.name === name;
+    presetsEl.appendChild(mkBtn(name, on ? "active" : "", () => select("preset", name, PRESETS[name])));
+  });
+  if (saved.length) {
+    brk();
+    saved.forEach(w => {
+      const on = current.type === "saved" && current.name === w.name;
+      const wrap = document.createElement("span"); wrap.className = "saved-wrap";
+      wrap.appendChild(mkBtn(w.name, "saved" + (on ? " active" : ""), () => select("saved", w.name, w.items)));
+      wrap.appendChild(mkBtn("×", "del", () => {
+        if (!confirm('Delete saved wheel "' + w.name + '"?')) return;
+        saved = saved.filter(x => x.name !== w.name); persist();
+        if (on) current = { type: "custom", name: "" };
+        render();
+      }));
+      presetsEl.appendChild(wrap);
+    });
+  }
+  const cOn = current.type === "custom";
+  presetsEl.appendChild(mkBtn("+ Custom", "custom-btn" + (cOn ? " active" : ""), () => select("custom", "", [])));
+}
+
+document.getElementById("saveBtn").addEventListener("click", () => {
+  const name = nameInput.value.trim();
+  const list = parseItems(textarea.value);
+  if (!name) { saveMsg.textContent = "Give the wheel a name first."; nameInput.focus(); return; }
+  if (PRESETS[name]) { saveMsg.textContent = "That name is used by a built-in preset."; return; }
+  if (list.length < 2) { saveMsg.textContent = "Add at least 2 options to save."; return; }
+  const existing = saved.find(w => w.name === name);
+  if (existing) existing.items = list; else saved.push({ name, items: list });
+  current = { type: "saved", name };
+  const ok = persist(); remember();
+  saveMsg.textContent = ok ? (existing ? "Updated “" + name + "”." : "Saved “" + name + "”.") : "Couldn't save — browser storage is blocked.";
+  render();
 });
 
 textarea.addEventListener("input", () => {
   if (spinning) return;
-  document.querySelectorAll(".presets button").forEach(x => x.classList.toggle("active", x.textContent.includes("Custom")));
+  if (current.type === "preset") { current = { type: "custom", name: "" }; render(); }
   resultEl.textContent = "";
   setItems(parseItems(textarea.value));
 });
@@ -230,8 +304,18 @@ textarea.addEventListener("input", () => {
 spinBtn.addEventListener("click", spin);
 window.addEventListener("resize", resize);
 
-presetsEl.children[0].click();
-resize();
+// initial selection
+(function init() {
+  let list = null;
+  if (current.type === "preset" && PRESETS[current.name]) list = PRESETS[current.name];
+  else if (current.type === "saved") { const w = saved.find(x => x.name === current.name); if (w) { list = w.items; nameInput.value = w.name; } }
+  else if (current.type === "custom") list = [];
+  if (!list) { current = { type: "preset", name: Object.keys(PRESETS)[0] }; list = PRESETS[current.name]; }
+  textarea.value = list.join("\n");
+  setItems(list.slice());
+  render();
+  resize();
+})();
 </script>
 </body>
 </html>
