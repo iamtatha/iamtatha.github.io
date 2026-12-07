@@ -1,0 +1,918 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  MEET_CITIES,
+  MEET_DAYS,
+  MEET_TIME_STEP,
+  MEET_HORIZON_DAYS,
+  MEET_TYPES,
+  MEET_EMAIL,
+} from '../data/meet';
+
+const config = {
+  supabaseUrl: import.meta.env.PUBLIC_SUPABASE_URL ?? '',
+  supabaseKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '',
+  step: MEET_TIME_STEP,
+  days: MEET_DAYS,
+  horizon: MEET_HORIZON_DAYS,
+  email: MEET_EMAIL,
+};
+---
+<BaseLayout
+  title="Meet Tatha"
+  description="Book a time to meet Tatha — professional, casual, or otherwise. Answer a few questions and pick a slot."
+>
+  <section class="page-head">
+    <div class="container">
+      <h1>Meet Tatha</h1>
+      <p class="page-lede">
+        Want to meet? Tell me a little about yourself and what it's about, pick a time, and I'll
+        confirm by email.
+      </p>
+    </div>
+  </section>
+
+  <form id="meet-form" class="meet" novalidate data-config={JSON.stringify(config)}>
+    <section class="section">
+      <div class="container section-grid">
+        <div class="section-head">
+          <h2 class="section-label">Who you are</h2>
+          <p class="section-note">Let's start with the basics.</p>
+        </div>
+        <div class="section-body">
+          <div class="field">
+            <label for="name">Who are you?</label>
+            <input id="name" name="name" type="text" autocomplete="name" placeholder="Your name" required />
+          </div>
+
+          <fieldset class="field">
+            <legend>What kind of meeting is it?</legend>
+            <div class="chips">
+              {MEET_TYPES.map((t) => (
+                <label class="chip">
+                  <input type="radio" name="type" value={t.value} required />
+                  <span><strong>{t.value}</strong><small>{t.hint}</small></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="from">Where are you from?</label>
+            <input id="from" name="from" type="text" autocomplete="address-level2" placeholder="City, country" required />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container section-grid">
+        <div class="section-head">
+          <h2 class="section-label">The meeting</h2>
+          <p class="section-note">Where, why, and when. Times are in IST (UTC+5:30).</p>
+        </div>
+        <div class="section-body">
+          <fieldset class="field">
+            <legend>Where should we meet?</legend>
+            <div class="chips">
+              {MEET_CITIES.map((c) => (
+                <label class="chip">
+                  <input type="radio" name="place" value={c} required />
+                  <span><strong>{c}</strong></span>
+                </label>
+              ))}
+              <label class="chip">
+                <input type="radio" name="place" value="elsewhere" required />
+                <span><strong>Somewhere else</strong></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div id="elsewhere" class="reveal" hidden>
+            <div class="field">
+              <label for="otherplace">Which city?</label>
+              <input id="otherplace" name="otherplace" type="text" placeholder="City, country" />
+            </div>
+            <fieldset class="field">
+              <legend>Should I come to you, or will you come to me?</legend>
+              <div class="chips">
+                <label class="chip">
+                  <input type="radio" name="travel" value="Tatha comes to them" />
+                  <span><strong>Come to me</strong><small>I'll host</small></span>
+                </label>
+                <label class="chip">
+                  <input type="radio" name="travel" value="They come to Tatha" />
+                  <span><strong>I'll come to you</strong><small>I'll travel</small></span>
+                </label>
+                <label class="chip">
+                  <input type="radio" name="travel" value="Open to either / meet halfway" />
+                  <span><strong>Either works</strong><small>Or meet halfway</small></span>
+                </label>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="field">
+            <label for="date-text">Pick a date</label>
+            <input id="date" name="date" type="hidden" />
+            <div class="date-wrap">
+              <input id="date-text" type="text" inputmode="numeric" autocomplete="off" placeholder="dd-mm-yyyy" maxlength="10" />
+              <button type="button" id="cal-toggle" class="date-btn" aria-label="Open calendar" aria-haspopup="dialog" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+              </button>
+            <div id="cal" class="cal" role="dialog" aria-label="Choose a date" hidden>
+              <div class="cal-head">
+                <button type="button" id="cal-prev" class="cal-nav" aria-label="Previous month">‹</button>
+                <strong id="cal-title" aria-live="polite"></strong>
+                <button type="button" id="cal-next" class="cal-nav" aria-label="Next month">›</button>
+              </div>
+              <div class="cal-grid cal-dow" aria-hidden="true">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div id="cal-days" class="cal-grid"></div>
+            </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="time-text">Pick a time</label>
+            <input id="time" name="time" type="hidden" />
+            <div class="date-wrap">
+              <input id="time-text" type="text" readonly placeholder="hh:mm AM/PM" autocomplete="off" />
+              <button type="button" id="time-toggle" class="date-btn" aria-label="Open time list" aria-haspopup="listbox" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              </button>
+              <div id="time-list" class="tlist" role="listbox" aria-label="Choose a time" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container section-grid">
+        <div class="section-head">
+          <h2 class="section-label">About you</h2>
+          <p class="section-note">Last bit, so I can reply.</p>
+        </div>
+        <div class="section-body">
+          <div class="field">
+            <label for="intro">A line or two about yourself <span class="opt">optional</span></label>
+            <textarea id="intro" name="intro" rows="3" placeholder="What you do, how you found me…"></textarea>
+          </div>
+          <div class="field">
+            <label for="phone">Your phone number <span class="opt">phone or email — at least one</span></label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" />
+          </div>
+          <div class="field">
+            <label for="email">Your email</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" />
+          </div>
+
+          {/* Honeypot: hidden from people, irresistible to bots. */}
+          <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+          <p id="error" class="error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" class="button">Request meeting</button>
+          </div>
+          <p class="fine">
+            Your request is saved but nothing is booked until I reply to confirm.
+          </p>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <section id="done" class="section" hidden>
+    <div class="container section-grid">
+      <div class="section-head">
+        <h2 class="section-label">Almost there</h2>
+      </div>
+      <div class="section-body">
+        <h3 id="done-title">Your request is ready.</h3>
+        <p id="done-copy" class="body-copy"></p>
+        <pre id="summary" class="summary"></pre>
+        <div class="actions">
+          <button id="copy" type="button" class="btn">Copy details</button>
+          <a id="resend" class="btn btn-quiet" href={`mailto:${MEET_EMAIL}`}>Open email again</a>
+          <button id="edit" type="button" class="btn btn-quiet">Edit request</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-head {
+    padding: clamp(3rem, 6vw, 4.5rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  }
+  .page-head h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(2.2rem, 5vw, 3.25rem);
+    letter-spacing: -0.02em;
+  }
+  .page-lede {
+    max-width: 36rem;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.6;
+    color: var(--color-text-muted);
+  }
+  .section {
+    padding: 0 0 clamp(3rem, 5vw, 4.5rem);
+  }
+  .section > .container {
+    padding-top: clamp(3rem, 5vw, 4.5rem);
+    border-top: 1px solid var(--color-border);
+  }
+  .section-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: 1.5rem 4rem;
+    align-items: start;
+  }
+  .section-label {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-text-muted);
+    line-height: 1.9;
+  }
+  .section-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+  .section-body {
+    max-width: 44rem;
+  }
+  .body-copy {
+    margin: 0 0 1rem;
+    font-size: 0.99rem;
+    color: var(--color-text-muted);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.1rem;
+  }
+
+  /* ---------- form ---------- */
+  .field {
+    margin: 0 0 1.6rem;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .field > label,
+  .field > legend {
+    display: block;
+    padding: 0;
+    margin: 0 0 0.55rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--color-text);
+  }
+  .opt {
+    margin-left: 0.4em;
+    font-weight: 400;
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+  }
+  input[type='text'],
+  input[type='email'],
+  input[type='tel'],
+  textarea {
+    width: 100%;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.95rem;
+    transition: border-color var(--transition-fast);
+  }
+  textarea {
+    resize: vertical;
+  }
+
+  /* ---------- date field + calendar popover ---------- */
+  .date-wrap {
+    position: relative;
+    max-width: 14rem;
+  }
+  .date-wrap input {
+    padding-right: 2.8rem;
+  }
+  .date-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 2.6rem;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: color var(--transition-fast);
+  }
+  .date-btn:hover,
+  .date-btn[aria-expanded='true'] {
+    color: var(--color-accent);
+  }
+  .date-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+  .cal {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    z-index: 20;
+    width: 19rem;
+    max-width: calc(100vw - 3rem);
+    box-shadow: 0 8px 24px var(--color-shadow);
+    padding: 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+  }
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+  }
+  .cal-nav {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), opacity var(--transition-fast);
+  }
+  .cal-nav:hover:not(:disabled) {
+    border-color: var(--color-accent-border);
+    color: var(--color-accent);
+  }
+  .cal-nav:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    text-align: center;
+  }
+  .cal-dow span {
+    padding: 0.2rem 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  .cal-day {
+    aspect-ratio: 1;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+  }
+  .cal-day:hover:not(:disabled) {
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-soft);
+  }
+  .cal-day.today {
+    border-color: var(--color-border);
+  }
+  .cal-day[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-weight: 600;
+  }
+  .cal-day:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .cal-day:focus-visible,
+  .cal-nav:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.8;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--color-accent);
+  }
+  .invalid {
+    border-color: #c0392b !important;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .chip {
+    position: relative;
+    cursor: pointer;
+  }
+  .chip input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .chip span {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 0.55rem 0.95rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    line-height: 1.35;
+    transition: border-color var(--transition-fast), background var(--transition-fast),
+      color var(--transition-fast);
+  }
+  .chip strong {
+    font-weight: 500;
+    color: var(--color-text);
+  }
+  .chip small {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+  .chip:hover span {
+    border-color: var(--color-accent-border);
+  }
+  .chip input:checked + span {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+  .chip input:checked + span strong {
+    color: var(--color-accent);
+  }
+  .chip input:focus-visible + span {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  #time-text {
+    cursor: pointer;
+  }
+  .tlist {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: 0.35rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    box-shadow: 0 8px 24px var(--color-shadow);
+    overscroll-behavior: contain;
+  }
+  .topt {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.7rem;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .topt:hover:not(:disabled),
+  .topt:focus-visible {
+    outline: none;
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+  .topt[aria-selected='true'] {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-weight: 600;
+  }
+  .topt:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  .error {
+    margin: 0 0 0.5rem;
+    font-size: 0.88rem;
+    color: #c0392b;
+  }
+  :global(:root[data-theme='dark']) .error {
+    color: #ff6b6b;
+  }
+  .fine {
+    margin: 1rem 0 0;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+  .summary {
+    margin: 0;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-elevated);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #done .section-body h3 {
+    margin-bottom: 0.4rem;
+  }
+
+  @media (max-width: 720px) {
+    .section-grid {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+  }
+</style>
+
+<script>
+  const form = document.getElementById('meet-form') as HTMLFormElement;
+  const cfg = JSON.parse(form.dataset.config!) as {
+    step: number;
+    days: number[];
+    horizon: number;
+    email: string;
+    supabaseUrl: string;
+    supabaseKey: string;
+  };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const checked = (name: string) =>
+    (form.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement | null)?.value ?? '';
+  const val = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+
+  const dateInput = $<HTMLInputElement>('date'); // hidden, holds yyyy-mm-dd
+  const dateText = $<HTMLInputElement>('date-text'); // what the visitor sees, dd-mm-yyyy
+  const calEl = $('cal');
+  const toggleBtn = $<HTMLButtonElement>('cal-toggle');
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const max = new Date(today);
+  max.setDate(max.getDate() + cfg.horizon);
+
+  // ---- Inline calendar ----
+  const daysEl = $('cal-days');
+  const titleEl = $('cal-title');
+  const prevBtn = $<HTMLButtonElement>('cal-prev');
+  const nextBtn = $<HTMLButtonElement>('cal-next');
+  let view = new Date(today.getFullYear(), today.getMonth(), 1);
+
+  function renderCal() {
+    titleEl.textContent = view.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    prevBtn.disabled = view <= new Date(today.getFullYear(), today.getMonth(), 1);
+    nextBtn.disabled = new Date(view.getFullYear(), view.getMonth() + 1, 1) > max;
+    daysEl.innerHTML = '';
+    for (let i = 0; i < view.getDay(); i++) daysEl.append(document.createElement('span'));
+    const count = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+    for (let n = 1; n <= count; n++) {
+      const d = new Date(view.getFullYear(), view.getMonth(), n);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cal-day' + (+d === +today ? ' today' : '');
+      b.textContent = String(n);
+      b.disabled = d < today || d > max || !cfg.days.includes(d.getDay());
+      b.setAttribute('aria-pressed', String(iso(d) === dateInput.value));
+      b.setAttribute('aria-label', d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }));
+      b.addEventListener('click', () => {
+        setDate(d);
+        closeCal();
+        toggleBtn.focus();
+      });
+      daysEl.append(b);
+    }
+  }
+  const fmt = (d: Date) =>
+    `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  const allowed = (d: Date) => d >= today && d <= max && cfg.days.includes(d.getDay());
+
+  function setDate(d: Date | null) {
+    dateInput.value = d ? iso(d) : '';
+    if (d) {
+      dateText.value = fmt(d);
+      view = new Date(d.getFullYear(), d.getMonth(), 1);
+    }
+    dateText.classList.remove('invalid');
+    renderCal();
+    refreshSlots();
+  }
+
+  function openCal() {
+    timeList.hidden = true;
+    calEl.hidden = false;
+    toggleBtn.setAttribute('aria-expanded', 'true');
+    renderCal();
+  }
+  function closeCal() {
+    calEl.hidden = true;
+    toggleBtn.setAttribute('aria-expanded', 'false');
+  }
+  toggleBtn.addEventListener('click', () => (calEl.hidden ? openCal() : closeCal()));
+  document.addEventListener('click', (e) => {
+    if (!calEl.hidden && !(e.target as HTMLElement).closest('.date-wrap')) closeCal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !calEl.hidden) {
+      closeCal();
+      toggleBtn.focus();
+    }
+  });
+
+  // Typing: digits only, hyphens inserted for you; a full, valid date selects itself.
+  dateText.addEventListener('input', () => {
+    const digits = dateText.value.replace(/\D/g, '').slice(0, 8);
+    dateText.value = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('-');
+    dateInput.value = '';
+    if (digits.length === 8) {
+      const [dd, mm, yyyy] = [+digits.slice(0, 2), +digits.slice(2, 4), +digits.slice(4)];
+      const d = new Date(yyyy, mm - 1, dd);
+      if (d.getDate() === dd && d.getMonth() === mm - 1 && allowed(d)) setDate(d);
+    }
+    refreshSlots();
+  });
+  dateText.addEventListener('blur', () => {
+    if (dateText.value && !dateInput.value) dateText.classList.add('invalid');
+  });
+
+  prevBtn.addEventListener('click', () => {
+    view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
+    renderCal();
+  });
+  nextBtn.addEventListener('click', () => {
+    view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+    renderCal();
+  });
+
+  renderCal();
+
+  // "Somewhere else" reveals the city + who-travels questions.
+  form.querySelectorAll('input[name="place"]').forEach((r) =>
+    r.addEventListener('change', () => {
+      $('elsewhere').hidden = checked('place') !== 'elsewhere';
+    })
+  );
+
+  const to12 = (t: string) => {
+    const [h, m] = t.split(':').map(Number);
+    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  };
+
+  // ---- Time selector: a scrolling list of every time of day ----
+  const timeInput = $<HTMLInputElement>('time'); // hidden, holds HH:MM
+  const timeText = $<HTMLInputElement>('time-text');
+  const timeList = $('time-list');
+  const timeToggle = $<HTMLButtonElement>('time-toggle');
+  const stamps: string[] = [];
+  for (let m = 0; m < 24 * 60; m += cfg.step) {
+    stamps.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  }
+  stamps.forEach((t) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'topt';
+    b.dataset.t = t;
+    b.setAttribute('role', 'option');
+    b.textContent = to12(t);
+    b.addEventListener('click', () => {
+      timeInput.value = t;
+      timeText.value = to12(t);
+      timeText.classList.remove('invalid');
+      refreshSlots();
+      closeTime();
+      timeToggle.focus();
+    });
+    timeList.append(b);
+  });
+
+  // Times already past today can't be picked.
+  function refreshSlots() {
+    const now = new Date();
+    const isToday = dateInput.value === iso(now);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    timeList.querySelectorAll<HTMLButtonElement>('.topt').forEach((b) => {
+      const [h, m] = b.dataset.t!.split(':').map(Number);
+      b.disabled = isToday && h * 60 + m <= nowMin;
+      b.setAttribute('aria-selected', String(b.dataset.t === timeInput.value));
+    });
+    if (timeInput.value && (timeList.querySelector(`[data-t="${timeInput.value}"]`) as HTMLButtonElement).disabled) {
+      timeInput.value = '';
+      timeText.value = '';
+    }
+  }
+  function openTime() {
+    closeCal();
+    timeList.hidden = false;
+    timeToggle.setAttribute('aria-expanded', 'true');
+    // Land on the chosen time, or mid-morning if none yet.
+    const target = timeList.querySelector(`[data-t="${timeInput.value || '10:00'}"]`) as HTMLElement | null;
+    if (target) timeList.scrollTop = target.offsetTop - timeList.clientHeight / 2 + target.offsetHeight / 2;
+  }
+  function closeTime() {
+    timeList.hidden = true;
+    timeToggle.setAttribute('aria-expanded', 'false');
+  }
+  const toggleTime = () => (timeList.hidden ? openTime() : closeTime());
+  timeToggle.addEventListener('click', toggleTime);
+  timeText.addEventListener('click', toggleTime);
+  document.addEventListener('click', (e) => {
+    if (!timeList.hidden && !(e.target as HTMLElement).closest('.date-wrap')) closeTime();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !timeList.hidden) {
+      closeTime();
+      timeToggle.focus();
+    }
+  });
+  refreshSlots();
+
+  function build() {
+    const elsewhere = checked('place') === 'elsewhere';
+    const when = new Date(`${val('date')}T00:00`).toLocaleDateString('en-IN', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    });
+    const lines = [
+      `Name: ${val('name')}`,
+      val('phone') && `Phone: ${val('phone')}`,
+      val('email') && `Email: ${val('email')}`,
+      `From: ${val('from')}`,
+      val('intro') && `About me: ${val('intro')}`,
+      '',
+      `Type: ${checked('type')}`,
+      `Where: ${elsewhere ? val('otherplace') : checked('place')}`,
+      elsewhere && `Travel: ${checked('travel')}`,
+      '',
+      `When: ${when}, ${to12(val('time'))} IST`,
+    ];
+    return lines.filter((l) => l !== false).join('\n');
+  }
+
+  function validate() {
+    form.querySelectorAll('.invalid').forEach((e) => e.classList.remove('invalid'));
+    const problems: string[] = [];
+    const need = (ok: boolean, msg: string, el?: HTMLElement) => {
+      if (ok) return;
+      problems.push(msg);
+      el?.classList.add('invalid');
+    };
+    need(!!val('name'), 'Tell me your name.', $('name'));
+    const digits = val('phone').replace(/\D/g, '');
+    need(!!(val('phone') || val('email')), 'Add a phone number or an email so I can reach you.', $('phone'));
+    need(!val('phone') || (digits.length >= 7 && digits.length <= 15), 'That phone number looks off.', $('phone'));
+    need(!val('email') || /^\S+@\S+\.\S+$/.test(val('email')), 'That email looks off.', $('email'));
+    need(!!val('from'), 'Where are you from?', $('from'));
+    need(!!checked('type'), 'Pick the kind of meeting.');
+    need(!!checked('place'), 'Pick where to meet.');
+    if (checked('place') === 'elsewhere') {
+      need(!!val('otherplace'), 'Which city did you have in mind?', $('otherplace'));
+      need(!!checked('travel'), 'Who should travel?');
+    }
+    need(!!val('date'), 'Pick a valid date (dd-mm-yyyy) from the calendar.', dateText);
+    need(!!val('time'), 'Pick a time.', timeText);
+    return problems;
+  }
+
+  const err = $('error');
+  const done = $('done');
+  let text = '';
+
+  const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+  function showDone(saved: boolean, href: string) {
+    $('done-title').textContent = saved ? 'Request sent.' : 'Your request is ready.';
+    $('done-copy').innerHTML = saved
+      ? "Got it — I'll get back to you to confirm. Here's what you sent:"
+      : `Your email app should have opened. If it didn't, copy the details below and send them to <a href="mailto:${cfg.email}">${cfg.email}</a>.`;
+    $('summary').textContent = text;
+    ($('resend') as HTMLAnchorElement).href = href;
+    form.hidden = true;
+    done.hidden = false;
+    done.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function save(): Promise<boolean> {
+    const res = await fetch(`${cfg.supabaseUrl}/rest/v1/meet_requests`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.supabaseKey,
+        Authorization: `Bearer ${cfg.supabaseKey}`,
+        'Content-Type': 'application/json',
+        // The anon key can't read rows back, so don't ask for them.
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        name: val('name'),
+        email: val('email') || null,
+        phone: val('phone') || null,
+        from_place: val('from'),
+        intro: val('intro') || null,
+        type: checked('type'),
+        place: checked('place') === 'elsewhere' ? val('otherplace') : checked('place'),
+        travel: checked('place') === 'elsewhere' ? checked('travel') : null,
+        meet_date: val('date'),
+        meet_time: val('time'),
+      }),
+    });
+    return res.ok;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const problems = validate();
+    err.hidden = problems.length === 0;
+    err.textContent = problems.join(' ');
+    if (problems.length) return;
+
+    text = build();
+    const subject = `Meeting request — ${val('name')} (${checked('type')})`;
+    const href = `mailto:${cfg.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+
+    // A filled honeypot is a bot: pretend it worked, store nothing.
+    if (val('website')) return showDone(true, href);
+
+    // No Supabase configured (e.g. local dev): fall back to email alone.
+    if (!cfg.supabaseUrl || !cfg.supabaseKey) {
+      showDone(false, href);
+      window.location.href = href;
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Sending…';
+    let ok = false;
+    try {
+      ok = await save();
+    } catch {}
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Request meeting';
+
+    if (ok) return showDone(true, href);
+    // Saving failed — don't lose the request; hand it over by email instead.
+    showDone(false, href);
+    window.location.href = href;
+  });
+
+  $('edit').addEventListener('click', () => {
+    done.hidden = true;
+    form.hidden = false;
+  });
+  $('copy').addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+    setTimeout(() => (btn.textContent = 'Copy details'), 1500);
+  });
+</script>

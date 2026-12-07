@@ -95,9 +95,12 @@ const testimonials = (await getCollection('testimonials')).sort(
               ))}
             </dl>
             <div class="booking-cta">
-              <a class="btn" href={TOPMATE.href} target="_blank" rel="noopener noreferrer">
-                Book a session
-              </a>
+              <div class="booking-btns">
+                <a class="btn" href={TOPMATE.href} target="_blank" rel="noopener noreferrer">
+                  Book a session
+                </a>
+                <a class="btn btn-quiet" href="/meet-tatha/">Meet Tatha</a>
+              </div>
               <p class="booking-handle">{TOPMATE.handle}</p>
             </div>
           </div>
@@ -685,6 +688,13 @@ const testimonials = (await getCollection('testimonials')).sort(
     gap: 0.4rem;
   }
 
+  .booking-btns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
   .booking-handle {
     margin: 0;
     font-size: 0.72rem;
@@ -1074,6 +1084,10 @@ const testimonials = (await getCollection('testimonials')).sort(
 
     .booking-cta {
       align-items: stretch;
+    }
+
+    .booking-btns {
+      flex-direction: column;
     }
 
     .booking-cta .btn {

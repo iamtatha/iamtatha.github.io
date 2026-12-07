@@ -1,0 +1,816 @@
+---
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Date Planner 💕</title>
+  <script is:inline src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style is:inline>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 25%, #ede9fe 65%, #e0e7ff 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 32px 20px 60px;
+    }
+
+    #app { width: 100%; }
+
+    /* ---- Card ---- */
+    .card {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 44px 40px;
+      box-shadow: 0 20px 50px rgba(180,100,150,0.12), 0 0 0 1px rgba(255,255,255,0.7);
+      max-width: 500px;
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: -60px; right: -40px;
+      width: 180px; height: 180px;
+      background: radial-gradient(circle, rgba(244,114,182,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* ---- Progress ---- */
+    .progress { margin-bottom: 32px; }
+    .progress-meta {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: #94a3b8; font-weight: 500; margin-bottom: 8px;
+    }
+    .progress-track { height: 5px; background: #f1f5f9; border-radius: 100px; overflow: hidden; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f472b6, #a78bfa);
+      border-radius: 100px;
+      transition: width 0.4s ease;
+    }
+
+    /* ---- Step animation ---- */
+    .step { animation: fadeUp 0.3s ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .step-emoji { font-size: 50px; display: block; text-align: center; margin-bottom: 20px; }
+    .step-title {
+      font-size: 21px; font-weight: 700; text-align: center;
+      color: #1e293b; margin-bottom: 28px; line-height: 1.35;
+    }
+
+    /* ---- Welcome ---- */
+    .welcome-emoji {
+      font-size: 76px; display: block; text-align: center; margin-bottom: 24px;
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .welcome-title {
+      font-size: 30px; font-weight: 800; text-align: center;
+      background: linear-gradient(135deg, #be185d, #7c3aed);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; margin-bottom: 10px;
+    }
+    .welcome-sub {
+      text-align: center; color: #64748b; font-size: 15px;
+      line-height: 1.6; margin-bottom: 32px;
+    }
+
+    /* ---- Option buttons ---- */
+    .options { display: grid; gap: 9px; }
+    .opt {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 18px; border: 2px solid #e2e8f0;
+      border-radius: 14px; background: white;
+      cursor: pointer; font-size: 14px; font-weight: 500;
+      color: #334155; transition: all 0.18s;
+      width: 100%; text-align: left; font-family: inherit;
+    }
+    .options.two { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .options.two .opt { flex-direction: column; justify-content: center; text-align: center; gap: 10px; padding: 22px 12px; min-height: 130px; line-height: 1.35; }
+    .opt:hover { border-color: #f472b6; background: #fdf2f8; transform: translateY(-1px); }
+    .opt.on { border-color: #a78bfa; background: linear-gradient(135deg, #fdf4ff, #ede9fe); color: #6d28d9; }
+    .dot, .sq {
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      transition: all 0.18s;
+    }
+    .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #cbd5e1; }
+    .sq  { width: 18px; height: 18px; border-radius: 4px; border: 2px solid #cbd5e1; font-size: 10px; }
+    .opt.on .dot { background: #7c3aed; border-color: #7c3aed; }
+    .opt.on .dot::after { content: ''; display: block; width: 7px; height: 7px; background: white; border-radius: 50%; }
+    .opt.on .sq  { background: #7c3aed; border-color: #7c3aed; }
+    .opt.on .sq::after  { content: '✓'; color: white; font-size: 10px; font-weight: 700; }
+
+    /* ---- Text inputs ---- */
+    .txt-input, .txt-area {
+      width: 100%; padding: 14px 18px;
+      border: 2px solid #e2e8f0; border-radius: 14px;
+      font-size: 15px; font-family: inherit; color: #1e293b;
+      outline: none; transition: border-color 0.2s; background: white;
+    }
+    .txt-input:focus, .txt-area:focus { border-color: #a78bfa; }
+    .txt-area { resize: vertical; min-height: 120px; }
+    .txt-input.err { border-color: #f43f5e; }
+
+    /* ---- Buttons ---- */
+    .btn-primary {
+      display: block; width: 100%; padding: 15px;
+      border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      margin-top: 22px; font-family: inherit; transition: all 0.2s;
+      background: linear-gradient(135deg, #f472b6, #a78bfa);
+      color: white; box-shadow: 0 4px 14px rgba(167,139,250,0.4);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(167,139,250,0.5); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+    .btn-back {
+      background: none; border: none; color: #94a3b8;
+      font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      font-family: inherit; margin-bottom: 12px; padding: 0;
+    }
+    .btn-back:hover { color: #64748b; }
+
+    /* ---- Success screen ---- */
+    .success-emoji {
+      font-size: 64px; display: block; text-align: center;
+      margin-bottom: 20px; animation: pop 0.5s ease;
+    }
+    @keyframes pop {
+      0%  { transform: scale(0); opacity: 0; }
+      70% { transform: scale(1.15); }
+      100%{ transform: scale(1); opacity: 1; }
+    }
+    .success-title { font-size: 23px; font-weight: 700; text-align: center; color: #1e293b; margin-bottom: 8px; }
+    .success-sub   { text-align: center; color: #64748b; font-size: 14px; margin-bottom: 24px; }
+    .link-box {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 18px; border-radius: 14px;
+      border: 2px dashed #e2e8f0; background: #f8fafc;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .link-box:hover { border-color: #f472b6; background: #fdf2f8; }
+    .link-url   { flex: 1; font-size: 12px; color: #64748b; word-break: break-all; }
+    .copy-icon  { font-size: 18px; flex-shrink: 0; }
+    .copy-toast { text-align: center; font-size: 12px; color: #7c3aed; font-weight: 500; height: 20px; margin-top: 6px; }
+
+    /* ---- Free-text note ---- */
+    .note-input {
+      width: 100%; margin-top: 14px; padding: 10px 14px;
+      border: 1.5px dashed #d8dee9; border-radius: 12px;
+      font-size: 13px; font-family: inherit; color: #475569;
+      outline: none; background: #fbfcfe; transition: border-color 0.2s;
+    }
+    .note-input:focus { border-color: #a78bfa; background: white; }
+    .need-hint { min-height: 18px; margin-top: 8px; text-align: center; font-size: 12px; color: #f43f5e; }
+    .resp-note { margin-top: 6px; font-size: 13px; color: #7c3aed; font-style: italic; }
+
+    /* ---- Loading ---- */
+    .loading { display: flex; flex-direction: column; align-items: center; padding: 60px 20px; color: #94a3b8; }
+    .spinner  {
+      width: 36px; height: 36px;
+      border: 3px solid #e2e8f0; border-top-color: #a78bfa;
+      border-radius: 50%; animation: spin 0.7s linear infinite; margin-bottom: 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- Results page ---- */
+    .results-wrap { max-width: 560px; margin: 0 auto; width: 100%; }
+    .results-header { text-align: center; margin-bottom: 28px; }
+    .results-title  {
+      font-size: 26px; font-weight: 800;
+      background: linear-gradient(135deg, #be185d, #7c3aed);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .results-sub  { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+    .resp-card {
+      background: rgba(255,255,255,0.88); border-radius: 20px;
+      padding: 24px 28px; margin-bottom: 16px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.05);
+      border: 1px solid rgba(255,255,255,0.8);
+    }
+    .resp-name { font-size: 18px; font-weight: 700; color: #1e293b; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .resp-row  { border-bottom: 1px solid #f1f5f9; padding: 8px 0; }
+    .resp-row:last-child { border-bottom: none; }
+    .resp-label{ font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .resp-val  { font-size: 14px; color: #475569; }
+    .tag {
+      display: inline-block; padding: 3px 10px;
+      background: linear-gradient(135deg, #fdf4ff, #ede9fe);
+      color: #7c3aed; border-radius: 100px;
+      font-size: 12px; font-weight: 500; margin: 2px;
+    }
+    .resp-time { font-size: 11px; color: #cbd5e1; margin-top: 14px; }
+    .back-link {
+      display: block; text-align: center;
+      color: #a78bfa; font-size: 14px;
+      text-decoration: none; margin-top: 24px; margin-bottom: 8px;
+    }
+    .back-link:hover { text-decoration: underline; }
+    .refresh-btn {
+      display: block; margin: 0 auto 20px;
+      background: none; border: 1px solid #e2e8f0;
+      color: #94a3b8; border-radius: 8px;
+      padding: 7px 18px; font-size: 13px;
+      cursor: pointer; font-family: inherit; transition: all 0.2s;
+    }
+    .refresh-btn:hover { border-color: #a78bfa; color: #7c3aed; }
+    .empty-state { text-align: center; color: #94a3b8; padding: 40px 20px; font-size: 15px; }
+
+    /* ---- Error ---- */
+    .err-box {
+      background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 14px; padding: 16px;
+      text-align: center; color: #dc2626; font-size: 14px;
+    }
+
+    /* ---- Setup screen ---- */
+    .setup-step { background: #f8fafc; border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    .setup-num  { font-size: 11px; font-weight: 700; color: #7c3aed; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+    .setup-text { font-size: 13px; color: #475569; line-height: 1.6; }
+    .setup-text a { color: #7c3aed; }
+    .setup-text code { background: #e2e8f0; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: monospace; }
+    .sql-block {
+      background: #1e293b; border-radius: 12px;
+      padding: 16px 18px; margin: 10px 0;
+      font-family: 'Courier New', monospace; font-size: 11px;
+      color: #e2e8f0; line-height: 1.65;
+      white-space: pre; overflow-x: auto;
+    }
+    .sql-copy-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+    .sql-copy-btn {
+      background: none; border: 1px solid #334155;
+      color: #94a3b8; border-radius: 6px; padding: 4px 12px;
+      font-size: 11px; cursor: pointer; font-family: inherit; transition: all 0.2s;
+    }
+    .sql-copy-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+
+    @media (max-width: 480px) {
+      .card { padding: 36px 24px; }
+      .resp-card { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script is:inline>
+    // =============================================
+    //  CONFIGURE YOUR SUPABASE CREDENTIALS BELOW
+    // =============================================
+    const SUPABASE_URL      = 'https://dtbmgcrifxmwcuetdjmw.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_44NPiInqQ5ZhOfQHgCnyQg_8SwAVCJu';
+    // =============================================
+
+    const isConfigured = !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
+    let sb = null;
+    if (isConfigured) {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    // ---- Questions ----
+    // Optional per-question conditions (use any, none, or all). Values can be one answer or a list of accepted answers:
+    //   showIf:   { questionId: 'answer' | [...] }   show the question only when every entry matches
+    //   skipIf:   { questionId: 'answer' | [...] }   hide the question when every entry matches
+    //   variants: [{ if: { questionId: 'answer' | [...] }, title?, emoji?, opts? }]
+    //             the first variant whose `if` matches overrides the title/emoji/options
+    // Conditions can only look at questions that come earlier in the list.
+    // Every question also gets a free-text box, saved next to the answer.
+    const K = {
+      dine:  'A café or dinner date 🍽️',
+      game:  'A gaming date 🎮',
+      movie: 'A movie date 🎬',
+      drive: 'A long drive or ride 🛣️',
+      out:   'A going-out date 🎡',
+      trip:  'A travel getaway ✈️'
+    };
+    const CAR  = 'A car drive 🚗';
+    const BIKE = 'A bike ride 🏍️';
+    const NIGHT = ['Evening under the stars 🌙', 'Late-night vibes 🌃', 'Evening show 🌇', 'Late-night show 🌙', 'Sunset into the night 🌇'];
+
+    const QUESTIONS = [
+      { id: 'kind', emoji: '💌', title: 'What kind of date should we plan?', type: 'single',
+        opts: [K.dine, K.game, K.movie, K.drive, K.out, K.trip] },
+
+      { id: 'vibe', emoji: '💫', title: "What's your ideal date vibe?", type: 'single',
+        opts: ['Romantic & dreamy 🌹', 'Fun & adventurous 🎢', 'Chill & cosy 🧸'] },
+
+      // ---- Café / dinner branch ----
+      { id: 'dine_place', emoji: '📍', title: 'Where should we go?', type: 'single', showIf: { kind: K.dine },
+        opts: ['A cosy café ☕', 'A fancy restaurant 🍷', 'A rooftop spot 🌆', 'Street-food hopping 🌮'] },
+
+      // ---- Gaming branch ----
+      { id: 'game_type', emoji: '🎮', title: 'What kind of game should we play?', type: 'single', showIf: { kind: K.game },
+        opts: ['Go-karting 🏎️', 'Bowling 🎳', 'Arcade games 🕹️', 'Mini golf ⛳', 'Board games & cards 🎲', 'Video games / console 🎮'] },
+      { id: 'game_mood', emoji: '🏆', title: 'How competitive are we getting?', type: 'single', showIf: { kind: K.game },
+        opts: ['Friendly fun, no pressure 😄', 'Loser buys dessert 😈', 'Full competition mode 🏆'] },
+
+      // ---- Movie branch ----
+      { id: 'movie_genre', emoji: '🍿', title: 'What kind of movie are we watching?', type: 'single', showIf: { kind: K.movie },
+        opts: ['Romantic comedy 💕', 'Thriller / mystery 🔪', 'Action & adventure 💥', 'Horror 👻', 'Animated & feel-good 🌈', 'Surprise me 🎲'] },
+      { id: 'movie_seat', emoji: '💺', title: 'Where should we sit?', type: 'single', showIf: { kind: K.movie },
+        opts: ['Corner seats 💞', 'Middle seats 🎯', 'Back row 🌙', 'Recliners / premium seats 🛋️'] },
+      { id: 'movie_snack', emoji: '🥤', title: 'What about movie snacks?', type: 'single', showIf: { kind: K.movie },
+        opts: ['Popcorn & a cold drink 🍿', 'Nachos & cheese 🧀', 'Share everything 🤝', 'No snacks, we eat after 🍽️'] },
+
+      // ---- Long drive / ride branch ----
+      { id: 'drive_vehicle', emoji: '🛣️', title: 'Car or bike for the long drive?', type: 'single', showIf: { kind: K.drive },
+        opts: [CAR, BIKE] },
+      { id: 'drive_route', emoji: '🧭', title: 'Where should the road take us?', type: 'single', showIf: { kind: K.drive },
+        opts: ['A scenic highway 🛣️', 'Hills & winding roads ⛰️', 'Beach or lakeside 🌊', 'Somewhere random, no map 🧭'],
+        variants: [
+          { if: { drive_vehicle: BIKE }, opts: ['Open-highway cruise 🏍️', 'Hill-road twisties ⛰️', 'Sunrise ride to a viewpoint 🌄', 'Café-hopping ride ☕'] }
+        ] },
+      { id: 'drive_extra', emoji: '🎶', title: "What's the car soundtrack?", type: 'single', showIf: { kind: K.drive },
+        opts: ['Our favourite playlist 🎶', 'Retro classics 📻', 'Singing at the top of our lungs 🎤', 'Silence & conversation 💬'],
+        variants: [
+          { if: { drive_vehicle: BIKE }, emoji: '🏍️', title: 'What kind of ride is it?',
+            opts: ['Relaxed cruise with lots of stops 🌸', 'Fast & thrilling ⚡', 'Slow & scenic with photo breaks 📸'] }
+        ] },
+
+      // ---- Going-out branch ----
+      { id: 'out_plan', emoji: '🎡', title: 'What should we explore?', type: 'single', showIf: { kind: K.out },
+        opts: ['A mall & shopping stroll 🛍️', 'Museums & art galleries 🎨', 'A park, lake or beach 🌳', 'A fair, concert or event 🎪'] },
+      { id: 'out_pace', emoji: '🚶', title: "What's the pace?", type: 'single', showIf: { kind: K.out },
+        opts: ['Slow & wandering 🚶', 'Packed with activities ⚡', 'Spontaneous, no plan 🎲'] },
+
+      // ---- Travel getaway branch ----
+      { id: 'trip_type', emoji: '🧳', title: 'What kind of getaway?', type: 'single', showIf: { kind: K.trip },
+        opts: ['Beach & sunsets 🏖️', 'Mountains & mist ⛰️', 'A heritage / city trip 🏛️', 'A forest cabin or camping 🏕️'] },
+      { id: 'trip_length', emoji: '📆', title: 'How long should we escape for?', type: 'single', showIf: { kind: K.trip },
+        opts: ['A spontaneous day trip 🌤️', 'A weekend escape 🧳', 'A long weekend or more ✈️'] },
+      { id: 'trip_travel', emoji: '🚆', title: 'How do we get there?', type: 'single', showIf: { kind: K.trip },
+        opts: ['By road 🚗', 'By train 🚆', 'By flight ✈️'] },
+
+      // ---- Shared questions ----
+      { id: 'time', emoji: '⏰', title: 'What time works best?', type: 'single', skipIf: { kind: K.trip },
+        opts: ['Afternoon sunshine ☀️', 'Evening under the stars 🌙', 'Late-night vibes 🌃'],
+        variants: [
+          { if: { kind: K.movie }, opts: ['Matinee show ☀️', 'Evening show 🌇', 'Late-night show 🌙'] },
+          { if: { kind: K.drive }, opts: ['Sunrise start 🌄', 'Afternoon cruise ☀️', 'Sunset into the night 🌇'] }
+        ] },
+
+      { id: 'pickup', emoji: '🚗', title: 'How are we getting together?', type: 'single', skipIf: { kind: K.trip },
+        opts: ['You pick me up 🚗', "I'll pick you up 🚙", "Let's meet at the spot 📍"],
+        variants: [
+          { if: { kind: K.drive }, title: "Who's picking up whom for the ride?" }
+        ] },
+
+      { id: 'cuisine', emoji: '🍝', title: 'What cuisine are we craving?', type: 'single',
+        opts: ['Italian / Continental 🍝', 'Indian 🍛', 'Asian / Chinese 🍜', 'Mexican / street food 🌮', 'Surprise me 🎲'],
+        variants: [
+          { if: { kind: K.game },  title: 'What cuisine after the game?' },
+          { if: { kind: K.movie }, title: 'What cuisine after the movie?' },
+          { if: { kind: K.drive }, title: 'What cuisine for our food stop?' },
+          { if: { kind: K.trip },  title: 'What cuisine at the destination?' }
+        ] },
+
+      { id: 'food_style', emoji: '🍽️', title: "What's the eating mood?", type: 'single',
+        opts: ['Light bites & sharing plates 🍢', 'A proper full meal 🍛', 'Comfort food & indulgence 🍔', 'Something fresh & healthy 🥗'] },
+
+      { id: 'drinks', emoji: '🍹', title: 'What are we sipping?', type: 'single',
+        opts: ['Coffee ☕', 'Mocktails or fresh juice 🍹', 'Cocktails or wine 🍷', 'Milkshakes & sodas 🥤', 'Just water for me 💧'] },
+
+      { id: 'dessert', emoji: '🍰', title: 'Dessert time! What are we getting?', type: 'single',
+        opts: ['Chocolate overload 🍫', 'Ice cream & waffles 🍦', 'Cake or pastries 🍰', 'No dessert for me 🙅'] },
+
+      { id: 'photos', emoji: '📸', title: 'Should we capture the memories?', type: 'single',
+        opts: ['Lots of cute pictures 📸', 'A few candid shots 🤳', 'Not a fan of photos 🙈', 'Just live in the moment 💗'] },
+
+      { id: 'ending', emoji: '🌇', title: 'How should the date end?', type: 'single',
+        opts: ['A beautiful sunset 🌅', 'A late-night conversation 🌃', 'A walk under the stars 🌌', 'A warm goodbye hug 🤗', 'We can have something more yk'],
+        variants: [
+          { if: { time: NIGHT }, opts: ['A walk under the stars 🌌', 'A late-night conversation 🌃', 'A warm goodbye hug 🤗'] }
+        ] },
+
+      { id: 'excited', emoji: '💖', title: 'One final question... are you excited?', type: 'single',
+        opts: ['Already counting the days! 🥰', 'More excited than you know! ❤️'],
+        variants: [
+          { if: { kind: K.game }, opts: ['Already counting the days! 🥰', 'Ready to win this one! 😎'] }
+        ] }
+    ];
+
+    const LABELS = {
+      kind: 'Date type', vibe: 'Date vibe', dine_place: 'Where',
+      game_type: 'Game', game_mood: 'Game mood',
+      movie_genre: 'Movie', movie_seat: 'Seats', movie_snack: 'Snacks',
+      drive_vehicle: 'Car or bike', drive_route: 'Route', drive_extra: 'Ride vibe',
+      out_plan: 'Going out', out_pace: 'Pace',
+      trip_type: 'Getaway', trip_length: 'Duration', trip_travel: 'Travel mode',
+      time: 'Time', pickup: 'Pick-up', cuisine: 'Cuisine', food_style: 'Eating mood',
+      drinks: 'Drinks', dessert: 'Dessert', photos: 'Memories', ending: 'The ending', excited: 'Excitement'
+    };
+
+    const SETUP_SQL =
+`CREATE TABLE date_responses (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  ip TEXT,
+  answers JSONB,
+  submitted_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE date_responses ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "allow_insert" ON date_responses
+  FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "allow_select" ON date_responses
+  FOR SELECT USING (true);`;
+
+    // ---- State ----
+    let step = 0;  // 0=welcome  1=name  2..N+1=questions  N+2=success
+    let formData = { name: '', answers: {}, notes: {} };
+
+    const app = document.getElementById('app');
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    // ---- Router ----
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('view') === 'results') {
+      renderResults();
+    } else if (!isConfigured) {
+      renderSetup();
+    } else {
+      render();
+    }
+
+    // ---- Main render dispatcher ----
+    function render() {
+      if      (step === 0)                              renderWelcome();
+      else if (step === 1)                              renderName();
+      else if (step >= 2 && step <= QUESTIONS.length + 1) renderQ(step - 2);
+      else                                              renderSuccess();
+    }
+
+    function matches(cond) {
+      return Object.entries(cond || {}).every(([id, want]) => {
+        const a = formData.answers[id];
+        const ok = x => Array.isArray(a) ? a.includes(x) : a === x;
+        return Array.isArray(want) ? want.some(ok) : ok(want);
+      });
+    }
+    function isVisible(q) { return (!q.showIf || matches(q.showIf)) && !(q.skipIf && matches(q.skipIf)); }
+    function saveNote(id) {
+      const el = document.getElementById('noteIn');
+      if (!el) return;
+      const v = el.value.trim();
+      if (v) formData.notes[id] = v; else delete formData.notes[id];
+    }
+    function resolveQ(q) {
+      const v = (q.variants || []).find(v => matches(v.if));
+      return v ? { ...q, ...v } : q;
+    }
+    function visibleIdx() {
+      return QUESTIONS.map((q, i) => i).filter(i => isVisible(QUESTIONS[i]));
+    }
+    function inQRange() { return step >= 2 && step <= QUESTIONS.length + 1; }
+
+    function nextStep() {
+      step++;
+      while (inQRange() && !isVisible(QUESTIONS[step - 2])) step++;
+      render();
+    }
+    function prevStep() {
+      if (step <= 0) return;
+      if (inQRange()) saveNote(resolveQ(QUESTIONS[step - 2]).id);
+      step--;
+      while (inQRange() && !isVisible(QUESTIONS[step - 2])) step--;
+      render();
+    }
+
+    // ---- Welcome ----
+    function renderWelcome() {
+      app.innerHTML = `
+        <div class="card">
+          <span class="welcome-emoji">💕</span>
+          <h1 class="welcome-title">Date Planner</h1>
+          <p class="welcome-sub">Help plan the perfect date! Answer a few quick questions about your preferences ✨</p>
+          <button class="btn-primary" onclick="nextStep()">Let's Plan! →</button>
+        </div>`;
+    }
+
+    // ---- Name step ----
+    function renderName() {
+      const total = QUESTIONS.length + 1;
+      app.innerHTML = `
+        <div class="card">
+          <div class="progress">
+            <div class="progress-meta"><span>Getting started</span><span>1 of ${total}</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:0%"></div></div>
+          </div>
+          <div class="step">
+            <span class="step-emoji">👋</span>
+            <h2 class="step-title">What should we call you?</h2>
+            <input id="nameIn" class="txt-input" type="text" placeholder="Your name..." value="${esc(formData.name)}" autofocus>
+            <button class="btn-primary" onclick="submitName()">Next →</button>
+          </div>
+        </div>`;
+      document.getElementById('nameIn').addEventListener('keypress', e => { if (e.key === 'Enter') submitName(); });
+    }
+
+    function submitName() {
+      const v = document.getElementById('nameIn').value.trim();
+      if (!v) { document.getElementById('nameIn').classList.add('err'); return; }
+      formData.name = v;
+      nextStep();
+    }
+
+    // ---- Question steps ----
+    function renderQ(qi) {
+      const q      = resolveQ(QUESTIONS[qi]);
+      const vis    = visibleIdx();
+      const pos    = vis.indexOf(qi) + 1;
+      const total  = vis.length + 1;
+      const curNum = pos + 1;
+      const prog   = Math.round((pos / total) * 100);
+      if (q.type === 'single' && !(q.opts || []).includes(formData.answers[q.id])) delete formData.answers[q.id];
+      const sel    = formData.answers[q.id];
+      const isLast = qi === vis[vis.length - 1];
+
+      let inputHtml = '';
+      if (q.type === 'single' || q.type === 'multi') {
+        const isMulti = q.type === 'multi';
+        inputHtml = '<div class="options' + (q.opts.length === 2 ? ' two' : '') + '">' + q.opts.map((o, i) => {
+          const isOn = isMulti
+            ? (Array.isArray(sel) && sel.includes(o))
+            : sel === o;
+          return `<button class="opt${isOn ? ' on' : ''}" onclick="pickOpt(${qi},${i})">
+                    <span class="${isMulti ? 'sq' : 'dot'}"></span>${esc(o)}
+                  </button>`;
+        }).join('') + '</div>';
+      } else if (q.type === 'text') {
+        inputHtml = `<input id="qIn" class="txt-input" type="text" placeholder="${esc(q.hint)}" value="${esc(sel || '')}">`;
+      } else {
+        inputHtml = `<textarea id="qIn" class="txt-area" placeholder="${esc(q.hint)}">${esc(sel || '')}</textarea>`;
+      }
+
+      app.innerHTML = `
+        <div class="card">
+          <div class="progress">
+            <div class="progress-meta"><span>Question ${pos} of ${vis.length}</span><span>${curNum} of ${total}</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${prog}%"></div></div>
+          </div>
+          <div class="step">
+            <button class="btn-back" onclick="prevStep()">← Back</button>
+            <span class="step-emoji">${q.emoji}</span>
+            <h2 class="step-title">${esc(q.title)}</h2>
+            ${inputHtml}
+            <input id="noteIn" class="note-input" type="text" maxlength="300" placeholder="Or type your own answer / anything to add... 💬" value="${esc(formData.notes[q.id] || '')}">
+            <div class="need-hint" id="needHint"></div>
+            <button class="btn-primary" onclick="advanceQ(${qi})">${isLast ? 'See my date preferences ❤️' : 'Next →'}</button>
+          </div>
+        </div>`;
+
+      if (q.type === 'text') {
+        const el = document.getElementById('qIn');
+        if (el) el.addEventListener('keypress', e => { if (e.key === 'Enter') advanceQ(qi); });
+      }
+    }
+
+    function pickOpt(qi, oi) {
+      const q   = resolveQ(QUESTIONS[qi]);
+      const val = q.opts[oi];
+      saveNote(q.id);
+      if (q.type === 'single') {
+        formData.answers[q.id] = val;
+      } else {
+        if (!Array.isArray(formData.answers[q.id])) formData.answers[q.id] = [];
+        const idx = formData.answers[q.id].indexOf(val);
+        if (idx === -1) formData.answers[q.id].push(val);
+        else            formData.answers[q.id].splice(idx, 1);
+      }
+      renderQ(qi);
+    }
+
+    function advanceQ(qi) {
+      const q  = resolveQ(QUESTIONS[qi]);
+      if (q.type === 'text' || q.type === 'area') {
+        const el = document.getElementById('qIn');
+        formData.answers[q.id] = el ? el.value.trim() : '';
+      }
+      saveNote(q.id);
+      if (q.type === 'single' && !formData.answers[q.id] && !formData.notes[q.id]) {
+        const h = document.getElementById('needHint');
+        if (h) h.textContent = 'Pick an option or type your own answer 💗';
+        return;
+      }
+      const vis = visibleIdx();
+      if (qi === vis[vis.length - 1]) submitForm();
+      else nextStep();
+    }
+
+    // ---- Submit to Supabase ----
+    async function submitForm() {
+      app.innerHTML = `<div class="card"><div class="loading"><div class="spinner"></div><p>Saving your answers...</p></div></div>`;
+
+      let ip = null;
+      try {
+        const r = await fetch('https://api.ipify.org?format=json');
+        const d = await r.json();
+        ip = d.ip;
+      } catch (_) {}
+
+      const answers = {};
+      QUESTIONS.forEach(base => {
+        if (!isVisible(base)) return;
+        const q = resolveQ(base);
+        const a = formData.answers[q.id];
+        if (a !== undefined && !(q.type === 'single' && !(q.opts || []).includes(a))) answers[q.id] = a;
+        if (formData.notes[q.id]) answers[q.id + '__note'] = formData.notes[q.id];
+      });
+
+      try {
+        const { error } = await sb.from('date_responses').insert({
+          name: formData.name,
+          ip:   ip,
+          answers
+        });
+        if (error) throw error;
+        step = QUESTIONS.length + 2;
+        renderSuccess();
+      } catch (e) {
+        app.innerHTML = `
+          <div class="card">
+            <div class="err-box">😕 Failed to save. Please try again.</div>
+            <button class="btn-primary" style="margin-top:16px" onclick="submitForm()">Retry</button>
+          </div>`;
+      }
+    }
+
+    // ---- Success ----
+    function renderSuccess() {
+      const resultsUrl = window.location.href.split('?')[0] + '?view=results';
+      window.__resultsUrl = resultsUrl;
+      app.innerHTML = `
+        <div class="card">
+          <span class="success-emoji">🎉</span>
+          <h2 class="success-title">You're all set, ${esc(formData.name)}!</h2>
+          <p class="success-sub">Share this link with your date — they'll see everyone's responses together.</p>
+          <div class="link-box" onclick="copyResultsLink()">
+            <span class="link-url">${esc(resultsUrl)}</span>
+            <span class="copy-icon">📋</span>
+          </div>
+          <div class="copy-toast" id="toast"></div>
+          <button class="btn-primary" onclick="goToResults()">View All Responses →</button>
+        </div>`;
+    }
+
+    function goToResults() { window.location.href = window.__resultsUrl; }
+
+    function copyResultsLink() {
+      navigator.clipboard.writeText(window.__resultsUrl || '').then(() => {
+        const t = document.getElementById('toast');
+        if (t) { t.textContent = 'Copied! ✓'; setTimeout(() => { if (t) t.textContent = ''; }, 2500); }
+      }).catch(() => {});
+    }
+
+    // ---- Results page ----
+    async function renderResults() {
+      app.innerHTML = `
+        <div class="results-wrap">
+          <div class="results-header">
+            <h1 class="results-title">💕 Date Planner</h1>
+            <p class="results-sub">Loading responses...</p>
+          </div>
+          <div class="loading"><div class="spinner"></div></div>
+        </div>`;
+
+      if (!sb) {
+        app.innerHTML = `<div class="card"><div class="err-box">Setup not complete — Supabase credentials are missing.</div></div>`;
+        return;
+      }
+
+      try {
+        const { data, error } = await sb
+          .from('date_responses')
+          .select('*')
+          .order('submitted_at', { ascending: false });
+
+        if (error) throw error;
+
+        const cards = data.length === 0
+          ? `<div class="card"><div class="empty-state">No responses yet 💭<br>Share the form link to get started!</div></div>`
+          : data.map(r => {
+              const ans = r.answers || {};
+              const ids = [];
+              Object.keys(ans).forEach(k => { const b = k.replace(/__note$/, ''); if (!ids.includes(b)) ids.push(b); });
+              const rows = ids.map(k => {
+                const v     = ans[k];
+                const note  = ans[k + '__note'];
+                const label = LABELS[k] || k;
+                let   valHtml = '';
+                if (Array.isArray(v)) {
+                  valHtml = v.length ? v.map(x => `<span class="tag">${esc(x)}</span>`).join('') : '';
+                } else if (v !== undefined) {
+                  valHtml = `<span class="resp-val">${esc(v || '—')}</span>`;
+                }
+                const noteHtml = note ? `<div class="resp-note">💬 ${esc(note)}</div>` : '';
+                return `<div class="resp-row">
+                          <div class="resp-label">${esc(label)}</div>
+                          <div>${valHtml}</div>${noteHtml}
+                        </div>`;
+              }).join('');
+
+              const dt = r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '';
+              return `
+                <div class="resp-card">
+                  <div class="resp-name">👤 ${esc(r.name)}</div>
+                  ${rows}
+                  ${dt ? `<div class="resp-time">Submitted ${esc(dt)}</div>` : ''}
+                </div>`;
+            }).join('');
+
+        const formUrl = window.location.href.split('?')[0];
+        app.innerHTML = `
+          <div class="results-wrap">
+            <div class="results-header">
+              <h1 class="results-title">💕 Date Planner</h1>
+              <p class="results-sub">${data.length} response${data.length !== 1 ? 's' : ''}</p>
+            </div>
+            ${cards}
+            <button class="refresh-btn" onclick="renderResults()">↻ Refresh</button>
+            <a class="back-link" href="${esc(formUrl)}">← Fill out the form</a>
+          </div>`;
+
+      } catch (e) {
+        app.innerHTML = `<div class="card"><div class="err-box">Error loading responses: ${esc(e.message)}</div></div>`;
+      }
+    }
+
+    // ---- Setup instructions (shown when credentials are placeholders) ----
+    function renderSetup() {
+      window.__setupSql = SETUP_SQL;
+      app.innerHTML = `
+        <div class="card">
+          <span class="step-emoji">🛠️</span>
+          <h2 class="step-title" style="margin-bottom:8px">One-time Setup</h2>
+          <p style="color:#64748b;font-size:14px;text-align:center;margin-bottom:28px">
+            Connect a free Supabase database to store responses. Takes about 5 minutes.
+          </p>
+
+          <div class="setup-step">
+            <div class="setup-num">Step 1</div>
+            <div class="setup-text">
+              Go to <a href="https://supabase.com" target="_blank">supabase.com</a>
+              → create a free account → New Project.
+            </div>
+          </div>
+
+          <div class="setup-step">
+            <div class="setup-num">Step 2</div>
+            <div class="setup-text">In your project → <strong>SQL Editor</strong> → paste and run this:</div>
+          </div>
+          <div class="sql-block">${esc(SETUP_SQL)}</div>
+          <div class="sql-copy-row">
+            <button class="sql-copy-btn" onclick="copySetupSQL()">Copy SQL</button>
+          </div>
+
+          <div class="setup-step">
+            <div class="setup-num">Step 3</div>
+            <div class="setup-text">
+              Go to <strong>Project Settings → API</strong> → copy your
+              <strong>Project URL</strong> and <strong>anon public</strong> key.
+            </div>
+          </div>
+
+          <div class="setup-step">
+            <div class="setup-num">Step 4</div>
+            <div class="setup-text">
+              Open <code>public/date-planner/index.html</code> and replace
+              <code>YOUR_SUPABASE_URL_HERE</code> and <code>YOUR_SUPABASE_ANON_KEY_HERE</code>
+              at the top of the script with your values.
+            </div>
+          </div>
+
+          <div class="setup-step">
+            <div class="setup-num">Step 5</div>
+            <div class="setup-text">Commit &amp; push to GitHub — done! Share the link with friends.</div>
+          </div>
+        </div>`;
+    }
+
+    function copySetupSQL() {
+      navigator.clipboard.writeText(window.__setupSql || SETUP_SQL).then(() => {
+        const btn = document.querySelector('.sql-copy-btn');
+        if (btn) { btn.textContent = 'Copied! ✓'; setTimeout(() => { btn.textContent = 'Copy SQL'; }, 2000); }
+      }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
