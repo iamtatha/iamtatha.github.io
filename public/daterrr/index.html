@@ -165,6 +165,17 @@
     .copy-icon  { font-size: 18px; flex-shrink: 0; }
     .copy-toast { text-align: center; font-size: 12px; color: #7c3aed; font-weight: 500; height: 20px; margin-top: 6px; }
 
+    /* ---- Free-text note ---- */
+    .note-input {
+      width: 100%; margin-top: 14px; padding: 10px 14px;
+      border: 1.5px dashed #d8dee9; border-radius: 12px;
+      font-size: 13px; font-family: inherit; color: #475569;
+      outline: none; background: #fbfcfe; transition: border-color 0.2s;
+    }
+    .note-input:focus { border-color: #a78bfa; background: white; }
+    .need-hint { min-height: 18px; margin-top: 8px; text-align: center; font-size: 12px; color: #f43f5e; }
+    .resp-note { margin-top: 6px; font-size: 13px; color: #7c3aed; font-style: italic; }
+
     /* ---- Loading ---- */
     .loading { display: flex; flex-direction: column; align-items: center; padding: 60px 20px; color: #94a3b8; }
     .spinner  {
@@ -270,30 +281,136 @@
     }
 
     // ---- Questions ----
+    // Optional per-question conditions (use any, none, or all). Values can be one answer or a list of accepted answers:
+    //   showIf:   { questionId: 'answer' | [...] }   show the question only when every entry matches
+    //   skipIf:   { questionId: 'answer' | [...] }   hide the question when every entry matches
+    //   variants: [{ if: { questionId: 'answer' | [...] }, title?, emoji?, opts? }]
+    //             the first variant whose `if` matches overrides the title/emoji/options
+    // Conditions can only look at questions that come earlier in the list.
+    // Every question also gets a free-text box, saved next to the answer.
+    const K = {
+      dine:  'A café or dinner date 🍽️',
+      game:  'A gaming date 🎮',
+      movie: 'A movie date 🎬',
+      drive: 'A long drive or ride 🛣️',
+      out:   'A going-out date 🎡',
+      trip:  'A travel getaway ✈️'
+    };
+    const CAR  = 'A car drive 🚗';
+    const BIKE = 'A bike ride 🏍️';
+    const NIGHT = ['Evening under the stars 🌙', 'Late-night vibes 🌃', 'Evening show 🌇', 'Late-night show 🌙', 'Sunset into the night 🌇'];
+
     const QUESTIONS = [
-      { id: 'vibe',    emoji: '💫', title: "What's your ideal date vibe?",                   type: 'single', opts: ['Romantic & dreamy 🌹', 'Fun & adventurous 🎢'] },
-      { id: 'place',   emoji: '📍', title: 'Where should we go?',                            type: 'single', opts: ['A cosy café ☕', 'A fancy restaurant 🍷'] },
-      { id: 'time',    emoji: '⏰', title: 'What time works best?',                          type: 'single', opts: ['Afternoon sunshine ☀️', 'Evening under the stars 🌙'] },
-      { id: 'food',    emoji: '🍽️', title: 'What should we eat?',                            type: 'single', opts: ['Italian / Continental 🍝', 'Indian / Asian 🍜'] },
-      { id: 'travel',  emoji: '🛣️', title: 'How should we travel?',                          type: 'single', opts: ['A long drive 🚗', 'A spontaneous walk 🚶'] },
-      { id: 'after',   emoji: '✨', title: 'What should we do after food?',                  type: 'single', opts: ['Watch a movie 🎬', 'Explore somewhere together ✨'] },
-      { id: 'dessert', emoji: '🍰', title: 'Dessert is mandatory. What are we getting?',     type: 'single', opts: ['Chocolate overload 🍫', 'Ice cream & waffles 🍦'] },
-      { id: 'photos',  emoji: '📸', title: 'Should we capture the memories?',                type: 'single', opts: ['Lots of cute pictures 📸', 'Just live in the moment 💗'] },
-      { id: 'ending',  emoji: '🌇', title: 'How should the date end?',                       type: 'single', opts: ['A beautiful sunset 🌅', 'A late-night conversation 🌃'] },
-      { id: 'excited', emoji: '💖', title: 'One final question... are you excited?',         type: 'single', opts: ['Already counting the days! 🥰', 'More excited than you know! ❤️'] }
+      { id: 'kind', emoji: '💌', title: 'What kind of date should we plan?', type: 'single',
+        opts: [K.dine, K.game, K.movie, K.drive, K.out, K.trip] },
+
+      { id: 'vibe', emoji: '💫', title: "What's your ideal date vibe?", type: 'single',
+        opts: ['Romantic & dreamy 🌹', 'Fun & adventurous 🎢', 'Chill & cosy 🧸'] },
+
+      // ---- Café / dinner branch ----
+      { id: 'dine_place', emoji: '📍', title: 'Where should we go?', type: 'single', showIf: { kind: K.dine },
+        opts: ['A cosy café ☕', 'A fancy restaurant 🍷', 'A rooftop spot 🌆', 'Street-food hopping 🌮'] },
+
+      // ---- Gaming branch ----
+      { id: 'game_type', emoji: '🎮', title: 'What kind of game should we play?', type: 'single', showIf: { kind: K.game },
+        opts: ['Go-karting 🏎️', 'Bowling 🎳', 'Arcade games 🕹️', 'Mini golf ⛳', 'Board games & cards 🎲', 'Video games / console 🎮'] },
+      { id: 'game_mood', emoji: '🏆', title: 'How competitive are we getting?', type: 'single', showIf: { kind: K.game },
+        opts: ['Friendly fun, no pressure 😄', 'Loser buys dessert 😈', 'Full competition mode 🏆'] },
+
+      // ---- Movie branch ----
+      { id: 'movie_genre', emoji: '🍿', title: 'What kind of movie are we watching?', type: 'single', showIf: { kind: K.movie },
+        opts: ['Romantic comedy 💕', 'Thriller / mystery 🔪', 'Action & adventure 💥', 'Horror 👻', 'Animated & feel-good 🌈', 'Surprise me 🎲'] },
+      { id: 'movie_seat', emoji: '💺', title: 'Where should we sit?', type: 'single', showIf: { kind: K.movie },
+        opts: ['Corner seats 💞', 'Middle seats 🎯', 'Back row 🌙', 'Recliners / premium seats 🛋️'] },
+      { id: 'movie_snack', emoji: '🥤', title: 'What about movie snacks?', type: 'single', showIf: { kind: K.movie },
+        opts: ['Popcorn & a cold drink 🍿', 'Nachos & cheese 🧀', 'Share everything 🤝', 'No snacks, we eat after 🍽️'] },
+
+      // ---- Long drive / ride branch ----
+      { id: 'drive_vehicle', emoji: '🛣️', title: 'Car or bike for the long drive?', type: 'single', showIf: { kind: K.drive },
+        opts: [CAR, BIKE] },
+      { id: 'drive_route', emoji: '🧭', title: 'Where should the road take us?', type: 'single', showIf: { kind: K.drive },
+        opts: ['A scenic highway 🛣️', 'Hills & winding roads ⛰️', 'Beach or lakeside 🌊', 'Somewhere random, no map 🧭'],
+        variants: [
+          { if: { drive_vehicle: BIKE }, opts: ['Open-highway cruise 🏍️', 'Hill-road twisties ⛰️', 'Sunrise ride to a viewpoint 🌄', 'Café-hopping ride ☕'] }
+        ] },
+      { id: 'drive_extra', emoji: '🎶', title: "What's the car soundtrack?", type: 'single', showIf: { kind: K.drive },
+        opts: ['Our favourite playlist 🎶', 'Retro classics 📻', 'Singing at the top of our lungs 🎤', 'Silence & conversation 💬'],
+        variants: [
+          { if: { drive_vehicle: BIKE }, emoji: '🏍️', title: 'What kind of ride is it?',
+            opts: ['Relaxed cruise with lots of stops 🌸', 'Fast & thrilling ⚡', 'Slow & scenic with photo breaks 📸'] }
+        ] },
+
+      // ---- Going-out branch ----
+      { id: 'out_plan', emoji: '🎡', title: 'What should we explore?', type: 'single', showIf: { kind: K.out },
+        opts: ['A mall & shopping stroll 🛍️', 'Museums & art galleries 🎨', 'A park, lake or beach 🌳', 'A fair, concert or event 🎪'] },
+      { id: 'out_pace', emoji: '🚶', title: "What's the pace?", type: 'single', showIf: { kind: K.out },
+        opts: ['Slow & wandering 🚶', 'Packed with activities ⚡', 'Spontaneous, no plan 🎲'] },
+
+      // ---- Travel getaway branch ----
+      { id: 'trip_type', emoji: '🧳', title: 'What kind of getaway?', type: 'single', showIf: { kind: K.trip },
+        opts: ['Beach & sunsets 🏖️', 'Mountains & mist ⛰️', 'A heritage / city trip 🏛️', 'A forest cabin or camping 🏕️'] },
+      { id: 'trip_length', emoji: '📆', title: 'How long should we escape for?', type: 'single', showIf: { kind: K.trip },
+        opts: ['A spontaneous day trip 🌤️', 'A weekend escape 🧳', 'A long weekend or more ✈️'] },
+      { id: 'trip_travel', emoji: '🚆', title: 'How do we get there?', type: 'single', showIf: { kind: K.trip },
+        opts: ['By road 🚗', 'By train 🚆', 'By flight ✈️'] },
+
+      // ---- Shared questions ----
+      { id: 'time', emoji: '⏰', title: 'What time works best?', type: 'single', skipIf: { kind: K.trip },
+        opts: ['Afternoon sunshine ☀️', 'Evening under the stars 🌙', 'Late-night vibes 🌃'],
+        variants: [
+          { if: { kind: K.movie }, opts: ['Matinee show ☀️', 'Evening show 🌇', 'Late-night show 🌙'] },
+          { if: { kind: K.drive }, opts: ['Sunrise start 🌄', 'Afternoon cruise ☀️', 'Sunset into the night 🌇'] }
+        ] },
+
+      { id: 'pickup', emoji: '🚗', title: 'How are we getting together?', type: 'single', skipIf: { kind: K.trip },
+        opts: ['You pick me up 🚗', "I'll pick you up 🚙", "Let's meet at the spot 📍"],
+        variants: [
+          { if: { kind: K.drive }, title: "Who's picking up whom for the ride?" }
+        ] },
+
+      { id: 'cuisine', emoji: '🍝', title: 'What cuisine are we craving?', type: 'single',
+        opts: ['Italian / Continental 🍝', 'Indian 🍛', 'Asian / Chinese 🍜', 'Mexican / street food 🌮', 'Surprise me 🎲'],
+        variants: [
+          { if: { kind: K.game },  title: 'What cuisine after the game?' },
+          { if: { kind: K.movie }, title: 'What cuisine after the movie?' },
+          { if: { kind: K.drive }, title: 'What cuisine for our food stop?' },
+          { if: { kind: K.trip },  title: 'What cuisine at the destination?' }
+        ] },
+
+      { id: 'food_style', emoji: '🍽️', title: "What's the eating mood?", type: 'single',
+        opts: ['Light bites & sharing plates 🍢', 'A proper full meal 🍛', 'Comfort food & indulgence 🍔', 'Something fresh & healthy 🥗'] },
+
+      { id: 'drinks', emoji: '🍹', title: 'What are we sipping?', type: 'single',
+        opts: ['Coffee ☕', 'Mocktails or fresh juice 🍹', 'Cocktails or wine 🍷', 'Milkshakes & sodas 🥤', 'Just water for me 💧'] },
+
+      { id: 'dessert', emoji: '🍰', title: 'Dessert time! What are we getting?', type: 'single',
+        opts: ['Chocolate overload 🍫', 'Ice cream & waffles 🍦', 'Cake or pastries 🍰', 'No dessert for me 🙅'] },
+
+      { id: 'photos', emoji: '📸', title: 'Should we capture the memories?', type: 'single',
+        opts: ['Lots of cute pictures 📸', 'A few candid shots 🤳', 'Not a fan of photos 🙈', 'Just live in the moment 💗'] },
+
+      { id: 'ending', emoji: '🌇', title: 'How should the date end?', type: 'single',
+        opts: ['A beautiful sunset 🌅', 'A late-night conversation 🌃', 'A walk under the stars 🌌', 'A warm goodbye hug 🤗', 'We can have something more yk'],
+        variants: [
+          { if: { time: NIGHT }, opts: ['A walk under the stars 🌌', 'A late-night conversation 🌃', 'A warm goodbye hug 🤗'] }
+        ] },
+
+      { id: 'excited', emoji: '💖', title: 'One final question... are you excited?', type: 'single',
+        opts: ['Already counting the days! 🥰', 'More excited than you know! ❤️'],
+        variants: [
+          { if: { kind: K.game }, opts: ['Already counting the days! 🥰', 'Ready to win this one! 😎'] }
+        ] }
     ];
 
     const LABELS = {
-      vibe:    'Date vibe',
-      place:   'Where',
-      time:    'Time',
-      food:    'Food',
-      travel:  'Getting there',
-      after:   'After food',
-      dessert: 'Dessert',
-      photos:  'Memories',
-      ending:  'The ending',
-      excited: 'Excitement'
+      kind: 'Date type', vibe: 'Date vibe', dine_place: 'Where',
+      game_type: 'Game', game_mood: 'Game mood',
+      movie_genre: 'Movie', movie_seat: 'Seats', movie_snack: 'Snacks',
+      drive_vehicle: 'Car or bike', drive_route: 'Route', drive_extra: 'Ride vibe',
+      out_plan: 'Going out', out_pace: 'Pace',
+      trip_type: 'Getaway', trip_length: 'Duration', trip_travel: 'Travel mode',
+      time: 'Time', pickup: 'Pick-up', cuisine: 'Cuisine', food_style: 'Eating mood',
+      drinks: 'Drinks', dessert: 'Dessert', photos: 'Memories', ending: 'The ending', excited: 'Excitement'
     };
 
     const SETUP_SQL =
@@ -315,7 +432,7 @@ CREATE POLICY "allow_select" ON date_responses
 
     // ---- State ----
     let step = 0;  // 0=welcome  1=name  2..N+1=questions  N+2=success
-    let formData = { name: '', answers: {} };
+    let formData = { name: '', answers: {}, notes: {} };
 
     const app = document.getElementById('app');
 
@@ -341,8 +458,41 @@ CREATE POLICY "allow_select" ON date_responses
       else                                              renderSuccess();
     }
 
-    function nextStep() { step++; render(); }
-    function prevStep() { if (step > 0) { step--; render(); } }
+    function matches(cond) {
+      return Object.entries(cond || {}).every(([id, want]) => {
+        const a = formData.answers[id];
+        const ok = x => Array.isArray(a) ? a.includes(x) : a === x;
+        return Array.isArray(want) ? want.some(ok) : ok(want);
+      });
+    }
+    function isVisible(q) { return (!q.showIf || matches(q.showIf)) && !(q.skipIf && matches(q.skipIf)); }
+    function saveNote(id) {
+      const el = document.getElementById('noteIn');
+      if (!el) return;
+      const v = el.value.trim();
+      if (v) formData.notes[id] = v; else delete formData.notes[id];
+    }
+    function resolveQ(q) {
+      const v = (q.variants || []).find(v => matches(v.if));
+      return v ? { ...q, ...v } : q;
+    }
+    function visibleIdx() {
+      return QUESTIONS.map((q, i) => i).filter(i => isVisible(QUESTIONS[i]));
+    }
+    function inQRange() { return step >= 2 && step <= QUESTIONS.length + 1; }
+
+    function nextStep() {
+      step++;
+      while (inQRange() && !isVisible(QUESTIONS[step - 2])) step++;
+      render();
+    }
+    function prevStep() {
+      if (step <= 0) return;
+      if (inQRange()) saveNote(resolveQ(QUESTIONS[step - 2]).id);
+      step--;
+      while (inQRange() && !isVisible(QUESTIONS[step - 2])) step--;
+      render();
+    }
 
     // ---- Welcome ----
     function renderWelcome() {
@@ -383,12 +533,15 @@ CREATE POLICY "allow_select" ON date_responses
 
     // ---- Question steps ----
     function renderQ(qi) {
-      const q      = QUESTIONS[qi];
-      const total  = QUESTIONS.length + 1;
-      const curNum = qi + 2;
-      const prog   = Math.round(((qi + 1) / total) * 100);
+      const q      = resolveQ(QUESTIONS[qi]);
+      const vis    = visibleIdx();
+      const pos    = vis.indexOf(qi) + 1;
+      const total  = vis.length + 1;
+      const curNum = pos + 1;
+      const prog   = Math.round((pos / total) * 100);
+      if (q.type === 'single' && !(q.opts || []).includes(formData.answers[q.id])) delete formData.answers[q.id];
       const sel    = formData.answers[q.id];
-      const isLast = qi === QUESTIONS.length - 1;
+      const isLast = qi === vis[vis.length - 1];
 
       let inputHtml = '';
       if (q.type === 'single' || q.type === 'multi') {
@@ -410,7 +563,7 @@ CREATE POLICY "allow_select" ON date_responses
       app.innerHTML = `
         <div class="card">
           <div class="progress">
-            <div class="progress-meta"><span>Question ${qi + 1} of ${QUESTIONS.length}</span><span>${curNum} of ${total}</span></div>
+            <div class="progress-meta"><span>Question ${pos} of ${vis.length}</span><span>${curNum} of ${total}</span></div>
             <div class="progress-track"><div class="progress-fill" style="width:${prog}%"></div></div>
           </div>
           <div class="step">
@@ -418,6 +571,8 @@ CREATE POLICY "allow_select" ON date_responses
             <span class="step-emoji">${q.emoji}</span>
             <h2 class="step-title">${esc(q.title)}</h2>
             ${inputHtml}
+            <input id="noteIn" class="note-input" type="text" maxlength="300" placeholder="Or type your own answer / anything to add... 💬" value="${esc(formData.notes[q.id] || '')}">
+            <div class="need-hint" id="needHint"></div>
             <button class="btn-primary" onclick="advanceQ(${qi})">${isLast ? 'See my date preferences ❤️' : 'Next →'}</button>
           </div>
         </div>`;
@@ -429,8 +584,9 @@ CREATE POLICY "allow_select" ON date_responses
     }
 
     function pickOpt(qi, oi) {
-      const q   = QUESTIONS[qi];
+      const q   = resolveQ(QUESTIONS[qi]);
       const val = q.opts[oi];
+      saveNote(q.id);
       if (q.type === 'single') {
         formData.answers[q.id] = val;
       } else {
@@ -443,13 +599,19 @@ CREATE POLICY "allow_select" ON date_responses
     }
 
     function advanceQ(qi) {
-      const q  = QUESTIONS[qi];
+      const q  = resolveQ(QUESTIONS[qi]);
       if (q.type === 'text' || q.type === 'area') {
         const el = document.getElementById('qIn');
         formData.answers[q.id] = el ? el.value.trim() : '';
       }
-      if (q.type === 'single' && !formData.answers[q.id]) return;
-      if (qi === QUESTIONS.length - 1) submitForm();
+      saveNote(q.id);
+      if (q.type === 'single' && !formData.answers[q.id] && !formData.notes[q.id]) {
+        const h = document.getElementById('needHint');
+        if (h) h.textContent = 'Pick an option or type your own answer 💗';
+        return;
+      }
+      const vis = visibleIdx();
+      if (qi === vis[vis.length - 1]) submitForm();
       else nextStep();
     }
 
@@ -464,11 +626,20 @@ CREATE POLICY "allow_select" ON date_responses
         ip = d.ip;
       } catch (_) {}
 
+      const answers = {};
+      QUESTIONS.forEach(base => {
+        if (!isVisible(base)) return;
+        const q = resolveQ(base);
+        const a = formData.answers[q.id];
+        if (a !== undefined && !(q.type === 'single' && !(q.opts || []).includes(a))) answers[q.id] = a;
+        if (formData.notes[q.id]) answers[q.id + '__note'] = formData.notes[q.id];
+      });
+
       try {
         const { error } = await sb.from('date_responses').insert({
           name: formData.name,
           ip:   ip,
-          answers: formData.answers
+          answers
         });
         if (error) throw error;
         step = QUESTIONS.length + 2;
@@ -536,19 +707,23 @@ CREATE POLICY "allow_select" ON date_responses
         const cards = data.length === 0
           ? `<div class="card"><div class="empty-state">No responses yet 💭<br>Share the form link to get started!</div></div>`
           : data.map(r => {
-              const rows = Object.entries(r.answers || {}).map(([k, v]) => {
-                const label  = LABELS[k] || k;
-                let   valHtml;
+              const ans = r.answers || {};
+              const ids = [];
+              Object.keys(ans).forEach(k => { const b = k.replace(/__note$/, ''); if (!ids.includes(b)) ids.push(b); });
+              const rows = ids.map(k => {
+                const v     = ans[k];
+                const note  = ans[k + '__note'];
+                const label = LABELS[k] || k;
+                let   valHtml = '';
                 if (Array.isArray(v)) {
-                  valHtml = v.length
-                    ? v.map(x => `<span class="tag">${esc(x)}</span>`).join('')
-                    : `<span style="color:#cbd5e1">None selected</span>`;
-                } else {
+                  valHtml = v.length ? v.map(x => `<span class="tag">${esc(x)}</span>`).join('') : '';
+                } else if (v !== undefined) {
                   valHtml = `<span class="resp-val">${esc(v || '—')}</span>`;
                 }
+                const noteHtml = note ? `<div class="resp-note">💬 ${esc(note)}</div>` : '';
                 return `<div class="resp-row">
                           <div class="resp-label">${esc(label)}</div>
-                          <div>${valHtml}</div>
+                          <div>${valHtml}</div>${noteHtml}
                         </div>`;
               }).join('');
 
