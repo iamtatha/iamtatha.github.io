@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheel of Fortune</title>
+<style>
+  :root { --bg:#0e1116; --panel:#151a21; --line:#252c36; --text:#d9dee5; --muted:#6f7a88; --accent:#7fb7b0; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text);
+         font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; display:flex; flex-direction:column; align-items:center; padding:36px 14px 48px; }
+  h1 { margin:0 0 20px; font-size:.95rem; font-weight:500; letter-spacing:.28em; text-transform:uppercase; color:var(--muted); }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:720px; margin-bottom:28px; }
+  .presets button { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:7px 13px; font-size:.82rem; letter-spacing:.03em; cursor:pointer; transition:.2s; }
+  .presets button:hover { color:var(--text); border-color:#3a4452; }
+  .presets .brk { flex-basis:100%; height:0; }
+  .presets button.custom-btn { color:#0e1116; background:linear-gradient(135deg,#9fd3cb,#7fb7b0 55%,#8fb0d6); border-color:transparent; font-weight:600; margin-left:8px;
+                               box-shadow:0 0 0 1px rgba(127,183,176,.35), 0 0 18px rgba(127,183,176,.25); }
+  .presets button.custom-btn:hover { filter:brightness(1.1); box-shadow:0 0 0 1px rgba(127,183,176,.6), 0 0 24px rgba(127,183,176,.4); }
+  .presets button.custom-btn.active { color:#0e1116; background:linear-gradient(135deg,#9fd3cb,#7fb7b0 55%,#8fb0d6); border-color:transparent; outline:2px solid var(--text); outline-offset:2px; }
+  .presets button.active { color:var(--accent); border-color:var(--accent); background:rgba(127,183,176,.08); }
+  .stage { position:relative; width:min(92vw, 440px); aspect-ratio:1; }
+  canvas { width:100%; height:100%; display:block; }
+  .pointer { position:absolute; top:-4px; left:50%; width:0; height:0; transform:translateX(-50%);
+             border-left:9px solid transparent; border-right:9px solid transparent; border-top:22px solid var(--text); z-index:2; }
+  #spin { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:20%; aspect-ratio:1; border-radius:50%;
+          border:1px solid #3a4452; background:var(--bg); color:var(--text); font-weight:500; letter-spacing:.14em; font-size:clamp(.6rem,2.4vw,.75rem); cursor:pointer; z-index:3; transition:.2s; }
+  #spin:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  #spin:disabled { opacity:.5; cursor:default; }
+  #result { min-height:2.4rem; margin:22px 0 6px; font-size:1.35rem; font-weight:300; letter-spacing:.06em; text-align:center; color:var(--accent); }
+  .custom { width:min(92vw, 440px); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; }
+  .custom label { display:block; font-size:.78rem; color:var(--muted); margin-bottom:8px; }
+  textarea { width:100%; height:110px; resize:vertical; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:10px; font:inherit; font-size:.9rem; outline:none; }
+  textarea:focus { border-color:#3a4452; }
+  .opts { display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:.78rem; color:var(--muted); }
+  .opts input { accent-color:var(--accent); }
+</style>
+</head>
+<body>
+<h1>Wheel</h1>
+<div class="presets" id="presets"></div>
+
+<div class="stage">
+  <div class="pointer"></div>
+  <canvas id="wheel"></canvas>
+  <button id="spin">SPIN</button>
+</div>
+<div id="result" aria-live="polite"></div>
+
+<div class="custom">
+  <label for="items">Your options — one per line (or comma-separated). The wheel updates as you type.</label>
+  <textarea id="items" placeholder="Pizza&#10;Sushi&#10;Tacos"></textarea>
+  <div class="opts">
+    <label style="margin:0"><input type="checkbox" id="remove"> Remove winner after spin</label>
+    <span id="count"></span>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  // ---- Date night ----
+  "Date plan": ["Candlelit dinner","Movie theatre","Picnic in a park","Cafe hopping","Bowling","Beach walk","Museum","Rooftop bar","Cook together","Stargazing","Amusement park","Bookstore date","Go-karting","Pottery class","Board games","Dance together","Long drive","Paint & sip","Arcade","Mini golf","Sunset hike","Photo walk","Spa day"],
+  "Bangalore Date Spots": ["Cubbon Park","Lalbagh Botanical Garden","Nandi Hills sunrise","Ulsoor Lake boating","Church Street","Indiranagar cafes","Toit Brewpub","UB City rooftop","Bangalore Palace","Commercial Street","Koramangala cafes","Blue Tokai Roastery","Jayanagar 4th Block","Hennur & Kalyan Nagar brunch","Lumbini Gardens","Vidhana Soudha night view","Sankey Tank walk","Phoenix Marketcity"],
+  "Cuisine": ["Indian","Chinese","Italian","Mexican","Thai","Japanese","Korean","Mediterranean","Continental","Biryani","Burgers","Street food"],
+  "Dessert": ["Ice cream","Brownie","Gulab jamun","Cheesecake","Tiramisu","Rasmalai","Donuts","Waffles","Kulfi","Chocolate fondue"],
+  "Movie genre": ["Comedy","Thriller","Romance","Sci-Fi","Horror","Animation","Drama","Action"],
+  "Who pays?": ["Me","You","Split it","Loser of a game pays","Whoever drove"],
+  "Gift idea": ["Flowers","Handwritten letter","Chocolates","Perfume","Book","Photo frame","Playlist","Experience voucher","Jewellery","Plant"],
+  "Truth or dare": ["Truth","Dare"],
+  // ---- Everything else ----
+  "Bangalore Activities": ["Bannerghatta safari","Wonderla","Go-karting","Escape room","Brewery hopping","Skandagiri sunrise trek","Savandurga trek","Nandi Hills cycling","Visvesvaraya Museum","Bangalore Palace tour","Lalbagh flower show","Comedy show","Open mic night","Trampoline park","Bowling","Paintball","Pottery workshop","Heritage walk","Sunday flea market","Cubbon Park walk","Lakeside cycling","Gaming arcade","Food walk","Board game cafe"],
+  "Travel destination": ["Goa","Kerala","Manali","Jaipur","Bali","Thailand","Japan","Paris","Dubai","Switzerland","Singapore","New Zealand"],
+  "Dice": ["1","2","3","4","5","6"],
+  "Coin flip": ["Heads","Tails"],
+  "Would you rather": ["Fly","Be invisible","Time travel","Read minds","Live by the sea","Live in the mountains","Never fly again","Never use phone for a week"],
+  "Superpower": ["Teleportation","Flight","Invisibility","Time stop","Mind reading","Super strength","Talk to animals","Shapeshifting"],
+  "Weekend plan": ["Stay in & chill","Short road trip","Hike","Game night","Cook something new","Visit friends","Binge a series","Explore a new area","Gym & spa","Read & cafe"],
+  "Board game": ["Chess","Ludo","Monopoly","Uno","Scrabble","Carrom","Cards","Jenga","Catan","Taboo"],
+  "Number 1–10": ["1","2","3","4","5","6","7","8","9","10"],
+  "Weekday": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+  "Music genre": ["Pop","Rock","Jazz","Lo-fi","Hip hop","Classical","Electronic","Bollywood","Indie","Blues"],
+  "Chore": ["Dishes","Laundry","Vacuum","Groceries","Cook dinner","Take out trash","Clean bathroom","Water plants"],
+  "+ Custom": []
+};
+const COLORS = ["#3d5a6c","#4f7a7a","#2f4858","#5b8c85","#46627f","#6b9a8f","#35505f","#587f90"];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const spinBtn = document.getElementById("spin");
+const resultEl = document.getElementById("result");
+const textarea = document.getElementById("items");
+const countEl = document.getElementById("count");
+const removeBox = document.getElementById("remove");
+const presetsEl = document.getElementById("presets");
+
+let items = [];
+let rotation = 0;       // radians, current wheel rotation
+let spinning = false;
+
+function parseItems(text) {
+  return text.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+}
+
+function resize() {
+  const size = canvas.clientWidth;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.height = Math.round(size * dpr);
+  draw();
+}
+
+function draw() {
+  const W = canvas.width, c = W / 2, R = c - 8 * (W / 460);
+  ctx.clearRect(0, 0, W, W);
+  const n = items.length;
+  ctx.save();
+  ctx.translate(c, c);
+  // outer rim
+  ctx.beginPath(); ctx.arc(0, 0, R + 4 * (W/460), 0, Math.PI * 2); ctx.fillStyle = "#252c36"; ctx.fill();
+
+  if (n === 0) {
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fillStyle = "#2b2745"; ctx.fill();
+    ctx.fillStyle = "#9b96b8"; ctx.textAlign = "center"; ctx.font = `${W/22}px system-ui`;
+    ctx.fillText("Add some options", 0, W/5);
+    ctx.restore(); return;
+  }
+
+  const arc = Math.PI * 2 / n;
+  ctx.rotate(rotation);
+  for (let i = 0; i < n; i++) {
+    const a0 = i * arc, a1 = a0 + arc;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length] ;
+    if (n > 1 && i === n - 1 && i % COLORS.length === 0) ctx.fillStyle = "#5a6b78"; // avoid same colour neighbours
+    ctx.fill();
+    ctx.strokeStyle = "rgba(14,17,22,.8)"; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // label
+    ctx.save();
+    ctx.rotate(a0 + arc / 2);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255,.88)";
+    const pad = 16 * (W / 460), maxW = R * 0.7, minFs = W / 60;
+    const label0 = items[i];
+    // start from a size the slice's thickness allows, then shrink until the text fits
+    let fs = Math.min(W / 20, R * arc * 0.38);
+    const fit = () => {
+      ctx.font = `400 ${fs}px system-ui, sans-serif`;
+      const w = ctx.measureText(label0).width;
+      return w <= maxW && (R - pad - w) * arc >= fs * 1.5;
+    };
+    while (fs > minFs && !fit()) fs -= 0.5;
+    fs = Math.max(fs, minFs);
+    ctx.font = `400 ${fs}px system-ui, sans-serif`;
+    let label = label0;
+    while (ctx.measureText(label).width > maxW && label.length > 3) label = label.slice(0, -2).trimEnd() + "…";
+    ctx.fillText(label, R - pad, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function winnerIndex() {
+  const n = items.length, arc = Math.PI * 2 / n;
+  // pointer sits at top (-90°). Angle in wheel space under pointer:
+  let a = (-Math.PI / 2 - rotation) % (Math.PI * 2);
+  if (a < 0) a += Math.PI * 2;
+  return Math.floor(a / arc) % n;
+}
+
+function spin() {
+  if (spinning || items.length < 2) {
+    if (items.length < 2) resultEl.textContent = "Add at least 2 options";
+    return;
+  }
+  spinning = true; spinBtn.disabled = true; resultEl.textContent = "";
+  const duration = 6000 + Math.random() * 1000;      // 6–7 s
+  const extra = (6 + Math.random() * 3) * Math.PI * 2 + Math.random() * Math.PI * 2;
+  const start = rotation, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 4);          // quartic ease-out
+
+  function frame(now) {
+    const t = Math.min((now - t0) / duration, 1);
+    rotation = start + extra * ease(t);
+    draw();
+    if (t < 1) return requestAnimationFrame(frame);
+    rotation %= Math.PI * 2;
+    spinning = false; spinBtn.disabled = false;
+    const w = winnerIndex();
+    resultEl.textContent = items[w];
+    if (removeBox.checked && items.length > 2) {
+      setTimeout(() => {
+        items.splice(w, 1);
+        textarea.value = items.join("\n");
+        updateCount(); draw();
+      }, 1500);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function updateCount() { countEl.textContent = items.length + " option" + (items.length === 1 ? "" : "s"); }
+
+function setItems(list) { items = list; updateCount(); draw(); }
+
+// presets
+Object.keys(PRESETS).forEach(name => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  if (name.includes("Custom")) b.classList.add("custom-btn");
+  b.onclick = () => {
+    if (spinning) return;
+    document.querySelectorAll(".presets button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    resultEl.textContent = "";
+    textarea.value = PRESETS[name].join("\n");
+    setItems(PRESETS[name].slice());
+    if (name.includes("Custom")) textarea.focus();
+  };
+  if (name === "Travel destination") { const br = document.createElement("span"); br.className = "brk"; presetsEl.appendChild(br); }
+  presetsEl.appendChild(b);
+});
+
+textarea.addEventListener("input", () => {
+  if (spinning) return;
+  document.querySelectorAll(".presets button").forEach(x => x.classList.toggle("active", x.textContent.includes("Custom")));
+  resultEl.textContent = "";
+  setItems(parseItems(textarea.value));
+});
+
+spinBtn.addEventListener("click", spin);
+window.addEventListener("resize", resize);
+
+presetsEl.children[0].click();
+resize();
+</script>
+</body>
+</html>
