@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish It — story boards</title>
+<style>
+  :root { --wall:#d9cbb5; --paper:#fffdf6; --rule:#cfd8e6; --margin:#e9a0a0; --ink:#25324d; --mute:#8a8f9c; --accent:#c2410c; --lh:38px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--wall); color:var(--ink); font:16px/1.4 system-ui,sans-serif; }
+  main { max-width:1400px; margin:0 auto; padding:32px 20px 90px; }
+  h1 { margin:0; font:700 2.3rem Georgia,serif; }
+  .sub { margin:4px 0 28px; color:#5b5043; font-size:1.05rem; }
+  .notice { background:#fff3e0; border:1px solid var(--accent); border-radius:8px; padding:8px 12px; font-size:.85rem; margin-bottom:18px; }
+  .boards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr)); gap:34px; align-items:start; }
+
+  .board { position:relative; background:var(--paper); border-radius:4px; padding:26px 22px 18px 62px; min-height:440px;
+    box-shadow:0 8px 18px rgba(0,0,0,.28); transform:rotate(var(--tilt,0deg)); }
+  .board::before { content:""; position:absolute; left:46px; top:0; bottom:0; width:2px; background:var(--margin); }
+  .board::after { content:""; position:absolute; top:-9px; left:50%; width:18px; height:18px; margin-left:-9px;
+    border-radius:50%; background:radial-gradient(circle at 35% 35%,#f87171,#991b1b); box-shadow:0 2px 3px rgba(0,0,0,.4); }
+  .board h2 { margin:0 0 4px; font:700 1.45rem/var(--lh) Georgia,serif; border-bottom:2px solid var(--ink); }
+  .hand { font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive; }
+  .line { min-height:var(--lh); font-size:1.2rem; line-height:var(--lh);
+    background:linear-gradient(transparent calc(var(--lh) - 1px),var(--rule) calc(var(--lh) - 1px)); background-size:100% var(--lh); }
+  .board textarea, .board input { width:100%; border:0; outline:0; font:inherit; color:var(--ink); line-height:var(--lh); padding:0; display:block;
+    background:linear-gradient(transparent calc(var(--lh) - 1px),var(--rule) calc(var(--lh) - 1px)); background-size:100% var(--lh); }
+  .board textarea { font-size:1.2rem; resize:none; overflow:hidden; }
+  .board input.t { font-weight:700; font-size:1.3rem; }
+  ::placeholder { color:#b3b8c4; }
+  .foot { display:flex; justify-content:flex-end; margin-top:12px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 16px; cursor:pointer; font:inherit; font-size:.9rem; }
+  button:disabled { opacity:.45; cursor:default; }
+  .new { --tilt:-.6deg; background:#fffbe0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Finish It</h1>
+  <p class="sub">Each board is a story. Add one line, then let someone else carry it on — or pin up a fresh board.</p>
+  <div id="notice" class="notice" hidden></div>
+  <div class="boards" id="boards"></div>
+</main>
+
+<script>
+/* ------------------------------------------------------------------
+   STORAGE — Supabase table `story_lines` (schema: supabase/story_lines.sql).
+   One row per sentence; a board = rows sharing a story_id; the row with a
+   `title` is the board's first line. The writer's IP is stored by the
+   database itself (a column default reading the request headers) and is not
+   readable by the public, so this page never sees or sends it.
+   Without a URL/key it falls back to localStorage (only you see the boards).
+------------------------------------------------------------------- */
+const SUPABASE = { url: "https://fikaxblycayawbiyeiwk.supabase.co", anonKey: "sb_publishable_4V8f-UBneznMqpWI-uxQRw_rZQd__Ep" };
+
+const $ = id => document.getElementById(id);
+const REMOTE = !!(SUPABASE.url && SUPABASE.anonKey);
+const TABLE = REMOTE ? `${SUPABASE.url.replace(/\/$/, "")}/rest/v1/story_lines` : "";
+const HEADERS = { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}`, "Content-Type": "application/json" };
+
+async function fetchRows() {
+  if (!REMOTE) return JSON.parse(localStorage.getItem("fi_rows") || "[]");
+  const r = await fetch(`${TABLE}?select=story_id,title,text,created_at&order=created_at.asc,id.asc&limit=5000`, { headers: HEADERS });
+  if (!r.ok) throw new Error("Could not load boards.");
+  return r.json();
+}
+async function insertRow(row) {
+  if (!REMOTE) {
+    const rows = JSON.parse(localStorage.getItem("fi_rows") || "[]");
+    rows.push({ ...row, created_at: new Date().toISOString() });
+    return localStorage.setItem("fi_rows", JSON.stringify(rows));
+  }
+  const r = await fetch(TABLE, { method: "POST", headers: { ...HEADERS, Prefer: "return=minimal" }, body: JSON.stringify(row) });
+  if (!r.ok) throw new Error("Could not save — try again.");
+}
+
+const store = {
+  async all() {
+    const rows = await fetchRows();
+    const lines = rows.map(r => ({ storyId: r.story_id, text: r.text, createdAt: Date.parse(r.created_at) }));
+    const stories = rows.filter(r => r.title).map(r => ({
+      id: r.story_id, title: r.title,
+      lastAt: Math.max(...lines.filter(l => l.storyId === r.story_id).map(l => l.createdAt))
+    }));
+    return { stories, lines };
+  },
+  createStory: (title, text) => insertRow({ story_id: crypto.randomUUID(), title, text }),
+  addLine: (sid, text) => insertRow({ story_id: sid, text })
+};
+
+/* ------------------------------ UI ------------------------------ */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const clean = s => s.replace(/\s+/g, " ").trim();
+const hash = id => [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
+const tilt = id => ((hash(id) % 9) - 4) / 5; // stable -0.8..0.8deg
+// every line gets the next ink colour, so neighbouring lines never match
+const INKS = ["#1d4ed8", "#b91c1c", "#15803d", "#7e22ce", "#c2410c", "#0e7490", "#be185d", "#4d7c0f"];
+
+if (!REMOTE) {
+  $("notice").hidden = false;
+  $("notice").textContent = "Demo mode: no shared backend is configured, so boards are saved only in this browser.";
+}
+
+function newBoardHTML() {
+  return `<div class="board new" id="newBoard">
+    <input class="hand t" id="nbTitle" maxlength="80" placeholder="Title of a new story…">
+    <textarea class="hand" id="nbLine" maxlength="300" rows="1" placeholder="Write its first line…"></textarea>
+    <div class="foot"><button>Pin it up</button></div></div>`;
+}
+
+function boardHTML(s, lines) {
+  const off = hash(s.id);
+  return `<div class="board" data-id="${esc(s.id)}" style="--tilt:${tilt(s.id)}deg">
+    <h2>${esc(s.title)}</h2>
+    ${lines.map((l, i) => `<div class="line hand" style="color:${INKS[(off + i) % INKS.length]}">${esc(l.text)}</div>`).join("")}
+    <textarea class="hand" maxlength="300" rows="1" placeholder="Continue the story…"></textarea>
+    <div class="foot"><button>Add line</button></div>
+  </div>`;
+}
+
+const grow = t => { t.style.height = "auto"; t.style.height = Math.max(38, Math.ceil(t.scrollHeight / 38) * 38) + "px"; };
+
+// keep half-typed drafts when the wall redraws
+function drafts() {
+  const d = {};
+  document.querySelectorAll(".board[data-id] textarea").forEach(t => { if (t.value) d[t.closest(".board").dataset.id] = t.value; });
+  return d;
+}
+
+async function render() {
+  try {
+    const { stories, lines } = await store.all();
+    const keep = drafts(), nb = { t: $("nbTitle")?.value, l: $("nbLine")?.value };
+    $("boards").innerHTML = newBoardHTML() + stories.sort((a, b) => b.lastAt - a.lastAt).map(s =>
+      boardHTML(s, lines.filter(l => l.storyId === s.id).sort((a, b) => a.createdAt - b.createdAt))).join("");
+    if (nb.t) $("nbTitle").value = nb.t;
+    if (nb.l) { $("nbLine").value = nb.l; grow($("nbLine")); }
+    for (const [id, v] of Object.entries(keep)) {
+      const t = $("boards").querySelector(`.board[data-id="${CSS.escape(id)}"] textarea`); if (t) { t.value = v; grow(t); }
+    }
+  } catch (e) { $("boards").innerHTML = `<div class="board"><h2>${esc(e.message)}</h2></div>`; }
+}
+
+$("boards").addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") grow(e.target); });
+
+$("boards").addEventListener("click", async e => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  const board = btn.closest(".board"); btn.disabled = true;
+  try {
+    if (board.id === "newBoard") {
+      const title = clean($("nbTitle").value), text = clean($("nbLine").value);
+      if (!title || !text) { alert("A new board needs a title and a first line."); btn.disabled = false; return; }
+      await store.createStory(title, text);
+      $("nbTitle").value = $("nbLine").value = "";
+    } else {
+      const ta = board.querySelector("textarea"), text = clean(ta.value);
+      if (!text) { btn.disabled = false; return; }
+      await store.addLine(board.dataset.id, text);
+      ta.value = "";
+    }
+  } catch (err) { alert(err.message); }
+  await render();
+});
+
+setInterval(() => { if (!document.hidden) render(); }, 20000);
+render();
+</script>
+</body>
+</html>
