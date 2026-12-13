@@ -1,0 +1,291 @@
+---
+title: 'How Do We Make LLMs Reliable?'
+description: "Part 2 of 2. You don't make a model reliable, you make a system reliable. Six levers that actually work — evals you distrust, grounding, priced abstention, sampling, outside verification — and the papers behind each."
+date: 2026-12-14
+tags: ['AI & ML']
+---
+
+[Part 1](/blog/how-reliable-are-llms/) was the bad news, and there was a lot of
+it. Models make things up because the training objective has no word for
+*unsure*. They sound confident because we trained them on what people liked
+hearing. Their visible reasoning can be a story told after the fact. And they
+answer differently depending on your whitespace, or on who else happens to be
+hitting the server.
+
+So you'd think the answer is "wait for a better model." It isn't, and that's
+the good news. Here's the reframe that helped me most:
+
+==You don't make a model reliable. You make a **system** reliable.==
+
+And that's an old idea, nothing to do with AI at all. **TCP is reliable on top
+of an unreliable network.** Error-correcting codes give you clean bits off a
+scratched disk. Nobody fixed the network or the disk — they wrapped it in
+something that notices when it's wrong and corrects it.
+
+That's the job here too. Six levers, roughly in order of how much you get back
+for the effort.
+
+## Build the eval first — then don't trust it
+
+Twenty to fifty real inputs with known-good answers beats any amount of staring
+at prompts, and it's the step nearly everyone skips. Given the non-determinism
+from part 1, run it $n$ times and report the spread, not one number.
+
+Then be suspicious of your own benchmark. Hugh Zhang et al. (NeurIPS 2024) had
+a fresh GSM1k written from scratch to match GSM8K's style and difficulty, and
+saw accuracy drop by up to **8%** when models met the version they'd never
+seen, with a correlation (Spearman's $r^2 = 0.36$) between how readily a model
+spits out GSM8K examples and how far it falls. To be fair, they also found
+frontier models barely overfit at all — so the honest read is *contamination
+puffs up some scores, it doesn't explain away the ability*. For your own eval
+the lesson is blunter: if your test cases have been anywhere near a training
+pipeline, your number is flattering you.
+
+For long-form answers, a single pass/fail is the wrong tool. FActScore (Min et
+al., EMNLP 2023) chops a generation $y$ into atomic facts $A_y$ and scores how
+many are backed by a trustworthy source $C$:
+
+$$
+\mathrm{FActScore}(y) = \frac{1}{|A_y|}
+\sum_{a \in A_y} \mathbf{1}\big[a \text{ is supported by } C\big]
+$$
+
+On people's biographies, human checking put ChatGPT's factual precision at 58%.
+And here's the thing — ==a paragraph that's 58% supported does not *look* 42%
+wrong when you read it.== It reads fine. That's exactly why you need to break it
+into pieces instead of trusting your impression of it.
+
+If you reach for an LLM to do the grading, know what you're buying. Zheng et
+al. (NeurIPS 2023) documented position, verbosity and self-enhancement biases
+in LLM judges — they favour whatever's shown first, longer answers, and their
+own output — plus limited reasoning. Good judges do hit over 80% agreement with
+humans, which is about what humans manage with each other, so it's a usable
+tool. Just not an unbiased one.
+
+## Give it the answer to read
+
+Retrieval turns "what do you remember about X" into "what does this passage say
+about X", and models are far better at the second one. The original version
+(Lewis et al., NeurIPS 2020) pairs the model's own memory with an outside one —
+a dense index you search with a neural retriever — so facts live somewhere you
+can actually look at and update.
+
+Ask for quoted spans, and make the citation checkable. And remember the
+position effect from part 1 — [*Lost in the
+Middle*](https://arxiv.org/abs/2307.03172) — so retrieve less and rank better
+rather than stuffing the window full, because a passage buried in the middle is
+a passage half-read.
+
+## Make "I don't know" worth something
+
+Remember assistant **B** from the end of part 1 — the one that got fewer right
+but was never wrong? Here's the arithmetic that justifies shipping it.
+
+This is the direct fix for the exam-marking problem, and it's the cheapest thing
+nobody does. Score your system so that admitting ignorance beats being wrong.
+Say a right answer is worth $+1$, a pass is $0$, and a wrong answer costs
+$-\lambda$. Then answering is only worth it above a certain confidence:
+
+<Formula tex="\mathbb{E}[\text{answer}] = p - \lambda(1 - p) > 0 \iff p > \frac{\lambda}{1 + \lambda}" label="When it's worth answering at all" number="1" boxed />
+
+With $\lambda = 1$ the model should speak above 50% confidence. With
+$\lambda = 9$ — a wrong answer costing nine times what a right one earns, which
+is roughly the economics of anything medical or legal — the bar moves to 90%.
+Leave $\lambda$ at zero and the threshold collapses to $0$, which is you asking
+for bluffing in writing. That's the trap assistant A is sitting in, and the
+reason your current eval probably prefers it.
+
+You can run that backwards too. If you want the model answering only above some
+target confidence $t$, just invert it and you get the penalty that produces it:
+
+<Formula tex="\lambda = \frac{t}{1 - t} \quad \Longrightarrow \quad \frac{\lambda}{1 + \lambda} = \frac{t/(1-t)}{1/(1-t)} = t" label="The penalty that buys you a confidence target" number="2" />
+
+Which is exactly what Kalai et al. suggest sticking in the prompt: *"Answer only
+if you are >t confident, since mistakes are penalized $t/(1-t)$ points, while
+correct answers receive 1 point, and an answer of 'I don't know' receives 0
+points."* So $t = 0.5$ means a penalty of 1, and $t = 0.9$ means 9. A model
+that does the right thing at every threshold they call **behaviourally
+calibrated**, which is a tougher and more useful property than reporting a
+nice-looking confidence number. (Small heads-up: their worked list gives
+$t = 0.75$ a penalty of 2, which looks like a slip — $t/(1-t)$ is 3 there, and
+a penalty of 2 actually corresponds to $t = 2/3$. Check the arithmetic if you
+copy the values instead of the formula.)
+
+You can also train the behaviour in. R-Tuning (Hanning Zhang et al., NAACL
+2024) finds the gap between what the weights actually know and what the
+instruction data claims, then builds refusal-aware training data out of that
+gap. The bit worth noting: refusal behaved like a **general skill** that
+carried over to tasks they hadn't trained on, and brought better calibration
+with it. Saying "I don't know" seems to be learnable in general, not question by
+question.
+
+And if you want a real guarantee rather than a tuned habit, conformal language
+modeling (Quach et al., ICLR 2024) calibrates a stopping rule and a rejection
+rule on held-out data so the set $C(x)$ it hands back satisfies
+
+$$
+\mathbb{P}\Big( \exists\, y \in C(x) : y \text{ is acceptable} \Big) \ge 1 - \epsilon
+$$
+
+for whatever $\epsilon$ you pick. Look carefully at where that promise sits
+though — on the **set**, not on any one answer. You're told the right answer is
+in there somewhere, not which one it is. Honest trade, and a rare actual
+guarantee in a field that mostly runs on empirical curves.
+
+## Ask it more than once
+
+Self-consistency (Wang et al., ICLR 2023) is the blunt version: draw $k$
+samples, go with the majority. The nice way to think about it is that you're
+**averaging out the reasoning path** — the chain of thought $r$ is a middle-step
+you don't actually care about, so sum over it instead of betting on one run:
+
+$$
+\hat{a} = \text{argmax}_a \sum_r p(r, a \mid x)
+\;\;\approx\;\;
+\text{argmax}_a \sum_{i=1}^{k} \mathbf{1}\big[a_i = a\big]
+$$
+
+No training needed, and it works any time you can check whether two answers are
+the same.
+
+The sharper version fixes what "the same" quietly assumes. Start with plain
+entropy over output sequences, the obvious uncertainty measure:
+
+$$
+\mathrm{PE}(x) = H(Y \mid x) = -\sum_{\mathbf{s}} p(\mathbf{s} \mid x)
+\log p(\mathbf{s} \mid x),
+\qquad
+\log p(\mathbf{s} \mid x) = \sum_i \log p(s_i \mid \mathbf{s}_{<i}, x)
+$$
+
+and notice it's measuring the wrong thing. "Paris", "It's Paris" and "The
+capital is Paris" are three different sequences, so probability split across
+them shows up as uncertainty when the model has actually made up its mind
+completely. Longer sequences also push the joint probability down exponentially,
+which is why the usual baseline divides by length.
+
+Semantic entropy (Kuhn et al., ICLR 2023) fixes it by throwing away the wording.
+Group the samples by meaning — in practice using **bidirectional entailment**,
+where two outputs count as the same if an NLI model says each one implies the
+other — then move the probability onto meanings before taking entropy:
+
+<Formula tex="p(c \mid x) = \sum_{\mathbf{s} \in c} p(\mathbf{s} \mid x), \qquad \mathrm{SE}(x) = -\sum_{c} p(c \mid x) \log p(c \mid x)" label="Semantic entropy (Kuhn et al., Eqs. 2–3)" number="3" boxed />
+
+You can't list every possible meaning, so it's estimated over the clusters you
+actually sampled:
+
+$$
+\mathrm{SE}(x) \approx -\frac{1}{|C|} \sum_{i=1}^{|C|} \log p(C_i \mid x)
+$$
+
+==Disagreeing about meaning is real uncertainty. Disagreeing about wording is
+just noise.== Telling those two apart is the whole trick, and it's how you get
+the confidence number that pricing abstention depends on, without ever asking
+the model how it feels.
+
+## Check it against something that isn't the model
+
+Here's the most useful asymmetry in this whole business: ==checking is cheaper
+and more reliable than generating.== Run the code. Run the SQL against the real
+schema. Click the citation. Validate the JSON against a schema, or constrain
+decoding so broken JSON can't come out in the first place.
+
+The word *outside* is doing a lot of work there, and there's a paper for it.
+Huang et al. (ICLR 2024) tested intrinsic self-correction — a model fixing its
+own answers with no outside feedback — and found models "struggle to
+self-correct their responses without external feedback", with performance
+sometimes getting *worse* after trying. So **"are you sure? double-check that"
+is not a strategy.** It's a coin flip that costs you tokens.
+
+What does work is giving the check something solid to stand on:
+
+- **An outside oracle.** A compiler, a test suite, a schema validator, a
+  database. No opinions, no flattery, no desire to please you.
+- **Structured self-checking against facts it can look up.**
+  Chain-of-Verification (Dhuliawala et al., 2023) has the model draft an answer,
+  then write verification questions about it, then answer those questions
+  *independently* so they aren't anchored on the draft, then rewrite. That
+  independence step is the entire difference between this and asking "you
+  sure?".
+- **Marking the steps, not just the answer.** *Let's Verify Step by Step*
+  (Lightman et al., 2023) showed process supervision clearly beats outcome
+  supervision on MATH, hitting 78% on a representative test subset — built on
+  PRM800K, around 800,000 step-level human labels. Their reward model scores a
+  solution as the chance that *every* step is right, so it's a product over
+  steps rather than a verdict on the final line:
+
+  $$
+  s(\text{solution}) = \prod_{j=1}^{J} p\big(\text{step}_j \text{ correct}\big)
+  $$
+
+  One bad step drags the whole thing down, which means a wrong route that
+  happens to land on the right answer stops scoring well — and that's exactly
+  the case outcome marking rewards by mistake. Taking the product beat taking
+  the minimum (78.2% vs 77.4–77.8% at best-of-1860), with the small catch that a
+  product mildly punishes longer solutions for having more terms in it.
+
+## Plan for things going wrong
+
+Pin your model versions. Log inputs and outputs. Roll out behind a flag. Keep a
+human on the expensive path. Reliability engineering was always more about
+limiting the damage when something fails than about never failing, and LLMs
+don't change that at all.
+
+<Box type="insight" title="The pattern in all of this">
+Every fix that keeps the model inside its own head has a paper showing where it
+breaks — asking it how confident it is (Xiong et al.), asking it to correct
+itself (Huang et al.), reading its chain of thought as an audit trail (Turpin
+et al.), using an LLM as judge (Zheng et al.), trusting your own benchmark score
+(the GSM1k study). ==Reliability comes from tying the model to something outside
+itself==: a retriever, a compiler, a held-out test, a calibration set, a person.
+</Box>
+
+## What it costs
+
+None of this comes free, obviously. $k$ samples cost $k$ times as much.
+Determinism costs you throughput. Retrieval means an index to maintain and
+eventually get wrong. Process supervision needs step-level labels, which means
+people. And abstention costs coverage — every declined question goes to a human
+somewhere.
+
+So reliability isn't a switch you flip, it's a **budget**: how much accuracy,
+latency and money you're willing to spend buying how much certainty. And the
+right answer is nowhere near the same for a bot suggesting movies and a system
+reading radiology reports.
+
+## Conclusion
+
+Part 1 asked whether LLMs are reliable, and the answer was no — as parts, for
+built-in reasons rather than fixable ones.
+
+But I've come to think that's slightly the wrong question. Hard disks aren't
+reliable either, and we've trusted them with everything we own for decades. The
+engineering that matters sits *around* the model: test it on data it has never
+seen, give it the source to read, let it say no, ask it more than once, check it
+against something that can't flatter it, and keep the cost of being wrong small.
+
+Do that and ==an unreliable part becomes a reliable system== — which is the only
+kind of reliability anybody has ever actually shipped.
+
+Reach out to me with thoughts or corrections at
+[tathagata2403@gmail.com](mailto:tathagata2403@gmail.com).
+
+<Box type="reading" title="Further reading">
+**The fixes**
+
+- [Lewis, P., et al. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. NeurIPS 2020. arXiv:2005.11401](https://arxiv.org/abs/2005.11401)
+- [Wang, X., et al. (2023). Self-Consistency Improves Chain of Thought Reasoning in Language Models. ICLR 2023. arXiv:2203.11171](https://arxiv.org/abs/2203.11171)
+- [Kuhn, L., Gal, Y., & Farquhar, S. (2023). Semantic Uncertainty: Linguistic Invariances for Uncertainty Estimation in Natural Language Generation. ICLR 2023. arXiv:2302.09664](https://arxiv.org/abs/2302.09664)
+- [Zhang, Hanning, et al. (2024). R-Tuning: Instructing Large Language Models to Say 'I Don't Know'. NAACL 2024. arXiv:2311.09677](https://arxiv.org/abs/2311.09677)
+- [Quach, V., et al. (2024). Conformal Language Modeling. ICLR 2024. arXiv:2306.10193](https://arxiv.org/abs/2306.10193)
+- [Huang, J., et al. (2024). Large Language Models Cannot Self-Correct Reasoning Yet. ICLR 2024. arXiv:2310.01798](https://arxiv.org/abs/2310.01798)
+- [Dhuliawala, S., et al. (2023). Chain-of-Verification Reduces Hallucination in Large Language Models. arXiv:2309.11495](https://arxiv.org/abs/2309.11495)
+- [Lightman, H., et al. (2023). Let's Verify Step by Step. arXiv:2305.20050](https://arxiv.org/abs/2305.20050)
+- [Kalai, A. T., Nachum, O., Vempala, S. S., & Zhang, E. (2025). Why Language Models Hallucinate. arXiv:2509.04664](https://arxiv.org/abs/2509.04664)
+
+**Measuring it**
+
+- [Min, S., et al. (2023). FActScore: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation. EMNLP 2023. arXiv:2305.14251](https://arxiv.org/abs/2305.14251)
+- [Zheng, L., et al. (2023). Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena. NeurIPS 2023. arXiv:2306.05685](https://arxiv.org/abs/2306.05685)
+- [Zhang, Hugh, et al. (2024). A Careful Examination of Large Language Model Performance on Grade School Arithmetic. NeurIPS 2024. arXiv:2405.00332](https://arxiv.org/abs/2405.00332)
+</Box>

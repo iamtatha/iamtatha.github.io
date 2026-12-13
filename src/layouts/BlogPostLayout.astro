@@ -118,7 +118,7 @@ const showToc = toc.length >= 3;
 
   .post {
     width: 100%;
-    max-width: var(--max-width-prose);
+    max-width: var(--max-width-post);
     margin: 0 auto;
     min-width: 0;
   }
@@ -231,8 +231,8 @@ const showToc = toc.length >= 3;
      column mirrors the sidebar on the left so the text stays page-centred. */
   @media (min-width: 1100px) {
     .post-shell[data-with-toc] {
-      max-width: 78rem;
-      grid-template-columns: minmax(0, 1fr) minmax(0, var(--max-width-prose)) minmax(0, 1fr);
+      max-width: 84rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, var(--max-width-post)) minmax(0, 1fr);
       column-gap: 2.5rem;
     }
 

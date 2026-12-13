@@ -15,6 +15,10 @@
   --font-display-weight: 600;
 
   --max-width-prose: 42rem;
+  /* Blog posts read a little wider than the 42rem default: they carry display
+     math, tables and code that cramp at prose measure. Scoped to the post
+     layout so other pages keep the tighter line length. */
+  --max-width-post: 48rem;
   --max-width-wide: 72rem;
 
   --radius: 6px;

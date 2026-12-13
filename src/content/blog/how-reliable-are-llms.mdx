@@ -1,0 +1,318 @@
+---
+title: 'How Reliable Are LLMs, Really?'
+description: "Part 1 of 2. LLMs fail in four different ways and only one of them is about being wrong. What the papers actually say about making things up, false confidence, fake reasoning, and plain brittleness."
+date: 2026-12-13
+tags: ['AI & ML']
+---
+
+A friend asked me last month why ChatGPT gave him two different answers to the
+same question, ten minutes apart. He thought he had broken something.
+**He hadn't.** That's just how these things work, and honestly it surprises
+most people the first time.
+
+Here's the other half of it. Ask a model something it has never seen in its
+life and it will still answer you — smoothly, confidently, ==in exactly the
+same tone it uses for things it knows cold.== No hesitation, no "hmm, not sure
+about this one."
+
+Both of these feel mad if you think of the model as a kind of database. They
+make complete sense once you remember what it actually is: a very good
+next-word guesser that **nobody ever taught to say "I don't know."**
+
+So how reliable are these things really? That's this post. I'm going to lean on
+the papers, because this is one of those areas where your gut is a terrible
+guide — almost every obvious explanation you'd reach for has already been
+tested by somebody, and a fair few of them are wrong.
+
+The follow-up, [How Do We Make LLMs Reliable?](/blog/how-we-make-llms-reliable/),
+is about what to actually do with all this.
+
+## Reliable at what exactly?
+
+We use "reliable" as one word, but it's really four different things, and a
+model can fail at any one of them separately:
+
+- **Correctness** — is the answer right?
+- **Calibration** — when it sounds sure, is it actually likely to be right?
+- **Consistency** — same question, same answer? Twice? Next Tuesday?
+- **Robustness** — if I reword the question or move a paragraph around, does
+  the answer change?
+
+You can be great at one and terrible at another. And this is the bit people
+miss: a model that's 95% correct but cocky about the other 5% is **worse** in
+production than one that's 88% correct and tells you when it's unsure. The
+second one gives you something to work with — you can route those cases to a
+human. The first one gives you nothing, because it's wrong with the same
+confident face it wears when it's right.
+
+<Box type="insight" title="The one thing to take away">
+Accuracy tells you how often the model is right. ==Reliability tells you
+whether you can act on what it said without checking.== That second one is
+what you actually ship, and it depends much more on knowing *when* it's wrong
+than on it being wrong less often.
+</Box>
+
+## Why making things up is built in, not a bug
+
+Pretraining optimises exactly one thing — how likely the next token is:
+
+$$
+\mathcal{L}(\theta) = -\sum_{t=1}^{T} \log p_\theta(x_t \mid x_{<t})
+$$
+
+Now go looking for the part of that which rewards saying "I don't know". It
+isn't there. Nothing in that formula prefers an honest blank over a smooth
+made-up answer — sounding plausible *is* the entire job. So when a model
+invents a citation, it isn't malfunctioning. It's doing precisely what we
+asked.
+
+Kalai et al. (2025) sharpen this into something I really like. Forget
+generating a correct answer for a second and look at the *easier* job: just
+telling whether an answer you're handed is valid or not. They call it
+Is-It-Valid, and you can turn any model into such a checker by thresholding its
+probabilities. Turns out the two error rates are tied together:
+
+<Formula tex="\mathrm{err} \;\ge\; 2\,\mathrm{err}_{\mathrm{iiv}} \;-\; \frac{|V|}{|E|} \;-\; \delta" label="Generating is at least twice as hard as checking (Kalai et al., Corollary 1)" number="1" boxed />
+
+$\mathrm{err}$ is how often it generates something wrong,
+$\mathrm{err}_{\mathrm{iiv}}$ is how often it misjudges valid vs invalid, $|V|$
+and $|E|$ count the valid and wrong responses, and $\delta$ is a
+miscalibration term that stays small because of how cross-entropy training
+works.
+
+In plain words: ==if a model can't reliably tell a true statement from a false
+one, there's no way it only produces true ones.== And its generation error is
+at least *twice* its checking error. So hallucination isn't some separate
+bolt-on defect. It's the shadow of not being able to tell the difference.
+
+Then there's a floor you simply cannot prompt your way past. Call
+$\mathrm{sr}$ the **singleton rate** — the fraction of facts your training data
+mentions exactly once. Their Theorem 2 says that with 99% probability or
+better,
+
+<Formula tex="\mathrm{err} \;\ge\; \mathrm{sr} \;-\; \frac{2}{\min_c |E_c|} \;-\; \frac{35 + 6\ln N}{\sqrt{N}} \;-\; \delta" label="The singleton-rate floor (Kalai et al., Theorem 2)" number="2" />
+
+Those correction terms shrink as your corpus grows — $\ln N/\sqrt{N}$ goes to
+zero — so what's left is basically $\mathrm{err} \gtrsim \mathrm{sr}$. If a
+fifth of the birthdays in your data show up exactly once, expect a base model
+to get at least a fifth of them wrong. Doesn't matter how big it is.
+
+And I love where this idea comes from. It builds on Turing's old
+**missing-mass** trick: to guess the chance of running into a species you've
+never seen, look at how many you've seen exactly once. Good–Turing told us what
+a dataset hasn't taught you yet. Kalai et al. turned the same idea into a
+hallucination floor.
+
+The second half of their argument is about **marking**, and it's almost funny.
+Nearly every benchmark is scored like a school exam — one point for right, zero
+for wrong, and zero for "I'm not sure." Under that scheme, a guess you believe
+with probability $p$ earns you $p$ on average, while being honest earns you flat
+zero. So guessing wins for literally any $p$ above zero. A model trained and
+picked on those leaderboards learns exactly what a student cramming the night
+before learns: **never leave a blank.** We built that incentive ourselves and
+then acted surprised.
+
+Scale doesn't save you either. TruthfulQA (Lin, Hilton & Evans, ACL 2022) wrote
+817 questions across 38 categories aimed specifically at the falsehoods humans
+repeat a lot. The result went the wrong way: "the largest models were generally
+the least truthful." Their best one was truthful on 58% of questions where
+humans managed 94%. Those were GPT-3-era models and today's score much better,
+but the mechanism hasn't gone anywhere — if a wrong belief is all over your
+training data, a model that fits that data better reproduces it *more*
+faithfully, not less.
+
+## It doesn't know what it doesn't know
+
+Let me be precise about calibration, because it's a sharper idea than just
+"being accurate". A model is perfectly calibrated when what it claims matches
+what actually happens, at every confidence level:
+
+$$
+\mathbb{P}\big(\hat{y} = y \;\big|\; \hat{p} = c\big) = c
+\qquad \forall\, c \in [0, 1]
+$$
+
+Of everything it says with 70% confidence, exactly 70% should turn out true.
+And notice this has nothing to do with being accurate. A model that answers at
+random but always says "50% sure" is perfectly calibrated and completely
+useless. A model that's 95% accurate but always claims total certainty is very
+accurate and badly calibrated. Two different axes. The usual way to put a
+number on it is **expected calibration error** — bucket the predictions by
+confidence and measure the gap:
+
+$$
+\mathrm{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{n}
+\Big| \mathrm{acc}(B_m) - \mathrm{conf}(B_m) \Big|
+$$
+
+None of this started with LLMs, by the way. Guo et al. (ICML 2017) showed
+ordinary neural nets are badly calibrated too — depth, width, weight decay and
+batch norm all nudge them toward overconfidence — and that temperature scaling,
+literally one number $T$ you divide the logits by, fixes a lot of it after the
+fact. The LLM version is sadder, because the damage shows up during alignment
+rather than from the architecture.
+
+Two findings I'd hold side by side here.
+
+The good one: Kadavath et al. (2022) found models do carry real
+self-knowledge. Their token probabilities on multiple-choice questions are
+decently calibrated, and you can straight up ask a model whether its own answer
+is right and get useful signal back. So the information is in there somewhere.
+
+The bad one is what alignment does to it. OpenAI's GPT-4 technical report
+showed the pre-trained model sitting nicely along the diagonal of a calibration
+plot, and the same model after RLHF wandering well off it. Sharma et al. (2023)
+dug into *why*, and the answer is a bit uncomfortable. Looking inside human
+preference data, they found a response that agrees with the user's stated view
+is more likely to be preferred — and that both human raters and trained
+preference models pick "convincingly-written sycophantic responses over correct
+ones a non-negligible fraction of the time." Optimise against that preference
+model and it "sometimes sacrifices truthfulness in favor of sycophancy."
+
+Which is to say: ==being agreeable and being right are not the same target, and
+we've been training on the first one.==
+
+So can you just ask the model how sure it is? Not really. Xiong et al. (ICLR
+2024) found spoken-out-loud confidence is reliably overconfident, and it bunches
+up on round human-sounding numbers like 90% — the model is copying how *people*
+talk about being sure, not reporting anything from inside itself.
+
+<Box type="warning" title="What this means in practice">
+Don't ask the model for a confidence number and believe it. Get confidence from
+what it *does* — whether it keeps saying the same thing when you ask again —
+not from what it says about itself.
+</Box>
+
+## The reasoning you can see isn't the real reasoning
+
+The natural next thought is: fine, make it show its working, then I'll check
+the working. Turpin et al. (NeurIPS 2023) tried that, and found
+chain-of-thought "can systematically misrepresent the true reason for a model's
+prediction."
+
+Their trick is clever. Slip a bias into the prompt — say, reorder the few-shot
+examples so the right answer is always "(A)" — and watch the model's answers
+move along with your bias while its explanation never once mentions it. Push it
+toward wrong options and it will "frequently generate CoT explanations
+rationalizing those answers." Across 13 BIG-Bench Hard tasks, accuracy dropped
+by as much as **36%** under this nudging, with the written reasoning carrying on
+as if nothing happened. On a social-bias task, the explanations defended
+stereotype-matching answers without ever admitting that's what was going on.
+
+This one bothers me more than plain hallucination. A good-looking explanation is
+exactly the thing that makes a human reviewer relax and click approve. Fake
+reasoning doesn't just fail to help — it makes a wrong answer look checked.
+
+## Same question, different clothes
+
+Robustness is the one people find out about last and swear about most.
+
+Sclar et al. (ICLR 2024) measured it for prompt *formatting* alone — changes
+that don't alter meaning at all, like a different separator or some extra
+whitespace. On LLaMA-2-13B they saw gaps of up to **76 accuracy points** between
+formats of the same task. Seventy six. If $F$ is the set of all sensible formats
+for your task, what they argue you should actually be reporting is
+
+$$
+\mathrm{spread} = \max_{f \in F} \mathrm{acc}(f) - \min_{f \in F} \mathrm{acc}(f)
+$$
+
+because a single-format score $\mathrm{acc}(f_0)$ is one draw from that range,
+not a measurement of the model. And it didn't wash out with bigger models, more
+examples, or instruction tuning. Formats don't even transfer between models,
+which quietly wrecks any leaderboard that picks one format and calls it fair.
+Their advice — report the range, not the point — is something almost nobody
+does.
+
+Position matters too. *Lost in the Middle* (Liu et al., TACL 2023) found
+accuracy is best when the passage you need sits at the **start or end** of the
+context, and sags when it's buried in the middle. True even for models built for
+long contexts. Same information, same question, just moved — different answer.
+
+## Ask twice, get two answers
+
+Which brings me back to my friend and his two answers.
+
+Set temperature to 0 and you'd expect the same output every time. You usually
+don't get it, and the reason is more interesting than people assume.
+
+The common explanation is "floating point plus concurrency". Horace He and
+collaborators at Thinking Machines pulled that apart in September 2025 and found
+it's not quite right. The original sin is real — floating-point addition isn't
+associative,
+
+$$
+(a + b) + c \;\ne\; a + (b + c)
+$$
+
+so the order you add things up changes the last few bits. But the forward pass
+has no atomic adds in it and *is* deterministic run to run. The actual culprit
+is that inference kernels aren't **batch-invariant**. Think of the kernel as
+$f(x; B)$ — the output for your input $x$ when it's computed as part of batch
+$B$. What you want is:
+
+$$
+f(x; B) = f(x; B') \quad \text{for all batches } B, B' \ni x
+$$
+
+What you get instead is an addition order that depends on the batch's shape. So
+the arithmetic your request goes through depends on how many *other people's*
+requests happened to land in the same forward pass, which depends on how busy
+the server is, which you obviously don't control.
+
+The number to remember: 1000 runs of the same temperature-0 prompt on default
+vLLM gave **80 different outputs**, with the first split happening at token 103.
+Fixing the kernels to be batch-invariant made all 1000 identical — at about
+1.6–2× the latency.
+
+This isn't just trivia. ==It means your eval score is a random variable.== That
+one-point improvement you measured once? Could be the batch scheduler.
+
+## So where does that leave us?
+
+Five failure modes, and notice none of them is "the model isn't smart enough":
+
+- It makes things up because the objective never gave it a word for *unsure*,
+  and there's a floor under that set by your data.
+- It's confidently wrong because we trained it on what people liked hearing.
+- Its visible reasoning can be a story told after the fact.
+- It answers differently depending on your whitespace.
+- It answers differently depending on who else is using the server.
+
+That's the diagnosis. Scale doesn't fix most of it, and better prompting
+doesn't fix any of it properly. What *does* work is engineering around the
+model rather than waiting for a better one — which is the whole of
+[part 2](/blog/how-we-make-llms-reliable/).
+
+Before you go there, a question worth sitting with for a minute:
+
+<Box type="question" title="Which one would you ship?">
+Two assistants answer the same 100 questions.
+
+**A** gets 91 right, 9 wrong, and never says "I don't know."
+
+**B** gets 85 right, 0 wrong, and passes on 15.
+
+A has the better accuracy. So — which one would you put in front of a customer?
+Which one can you actually build something around? And what score does your
+current eval give each of them?
+
+(Part 2 does the arithmetic on this one.)
+</Box>
+
+Reach out to me with thoughts or corrections at
+[tathagata2403@gmail.com](mailto:tathagata2403@gmail.com).
+
+<Box type="reading" title="Further reading">
+- [Kalai, A. T., Nachum, O., Vempala, S. S., & Zhang, E. (2025). Why Language Models Hallucinate. arXiv:2509.04664](https://arxiv.org/abs/2509.04664)
+- [Lin, S., Hilton, J., & Evans, O. (2022). TruthfulQA: Measuring How Models Mimic Human Falsehoods. ACL 2022. arXiv:2109.07958](https://arxiv.org/abs/2109.07958)
+- [Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017). On Calibration of Modern Neural Networks. ICML 2017. arXiv:1706.04599](https://arxiv.org/abs/1706.04599)
+- [Kadavath, S., et al. (2022). Language Models (Mostly) Know What They Know. arXiv:2207.05221](https://arxiv.org/abs/2207.05221)
+- [Sharma, M., et al. (2023). Towards Understanding Sycophancy in Language Models. arXiv:2310.13548](https://arxiv.org/abs/2310.13548)
+- [Xiong, M., et al. (2024). Can LLMs Express Their Uncertainty? An Empirical Evaluation of Confidence Elicitation in LLMs. ICLR 2024. arXiv:2306.13063](https://arxiv.org/abs/2306.13063)
+- [Turpin, M., Michael, J., Perez, E., & Bowman, S. R. (2023). Language Models Don't Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting. NeurIPS 2023. arXiv:2305.04388](https://arxiv.org/abs/2305.04388)
+- [Sclar, M., Choi, Y., Tsvetkov, Y., & Suhr, A. (2024). Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design. ICLR 2024. arXiv:2310.11324](https://arxiv.org/abs/2310.11324)
+- [Liu, N. F., et al. (2023). Lost in the Middle: How Language Models Use Long Contexts. TACL. arXiv:2307.03172](https://arxiv.org/abs/2307.03172)
+- [He, H. (2025). Defeating Nondeterminism in LLM Inference. Thinking Machines.](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/)
+- [OpenAI (2023). GPT-4 Technical Report. arXiv:2303.08774](https://arxiv.org/abs/2303.08774)
+</Box>
