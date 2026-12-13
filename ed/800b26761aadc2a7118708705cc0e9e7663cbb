@@ -1,0 +1,21 @@
+src/content/blog/how-we-make-llms-reliable.mdx
+  s_b9a8d85678551f::t_6c0fdd69230efe 6
+src/content/blog/how-reliable-are-llms.mdx
+  s_b9a8d85678551f::t_db21c45f3c81b6 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed800b26761aadc2a7118708705cc0e9e7663cbb",
+  "prompts": {},
+  "sessions": {
+    "s_b9a8d85678551f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "446b62d4-9534-46e4-89fe-002c3c634e2b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "Tathagata Dey <tathagata2403@gmail.com>"
+    }
+  }
+}
