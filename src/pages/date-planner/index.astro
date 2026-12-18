@@ -667,11 +667,8 @@ CREATE POLICY "allow_select" ON date_responses
             <span class="copy-icon">📋</span>
           </div>
           <div class="copy-toast" id="toast"></div>
-          <button class="btn-primary" onclick="goToResults()">View All Responses →</button>
         </div>`;
     }
-
-    function goToResults() { window.location.href = window.__resultsUrl; }
 
     function copyResultsLink() {
       navigator.clipboard.writeText(window.__resultsUrl || '').then(() => {
